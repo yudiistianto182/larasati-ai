@@ -14,6 +14,7 @@ export interface AuthUserData {
   user_email: string;
   role_id: number;
   role_name: string;
+  user_is_banned?: number | string;
 }
 
 export interface AuthTokenData {
@@ -80,4 +81,8 @@ export interface ProfileResponseData {
   user: AuthUserData;
   contest_team: ContestTeamInfo[];
   scorer: ScorerInfo[];
+}
+
+export interface ProductSession extends ProfileResponseData {
+  expiresAt: number;
 }

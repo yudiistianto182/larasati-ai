@@ -1,24 +1,29 @@
-import * as React from "react";
 import {
   Bot,
   HeartHandshake,
   ImageIcon,
   ListChecks,
+  LogOut,
   ShieldAlert,
   Volume2,
   VolumeX,
 } from "lucide-react";
+import * as React from "react";
 
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { useProductSessionExpiry } from "@/hooks/use-product-session-expiry";
 import { useSimliAvatar } from "@/hooks/use-simli-avatar";
 import { cn } from "@/lib/utils";
-import { useSysConfigStore } from "@/stores/sys-config-store";
+import { logoutToLomba } from "@/services/api/auth-service";
+import { currentLombaTheme, lombaSecondaryButton } from "@/styles/lomba-theme";
+import type { ProductSession } from "@/types/api/auth";
 import type { Kasus } from "@/routes/(admin)/dashboard/master/kasus/-components/data";
 import { FloatingParticlesBackground } from "./floating-particles-background";
 import { LarasatiWatermarkOverlay } from "./larasati-watermark-overlay";
-import { LombaAuthScreen, type LombaAuthResult } from "./lomba-auth-screen";
+import { LombaAuthScreen, type LombaAuthResult, checkContestDateStatus } from "./lomba-auth-screen";
 import { LombaPrologScreen } from "./lomba-prolog-screen";
 import { LombaStickyFooter } from "./lomba-sticky-footer";
-import { currentLombaTheme } from "./lomba-theme";
 import { LombaTopHeader } from "./lomba-top-header";
 import { LombaWindingStepper } from "./lomba-winding-stepper";
 import { OneMinuteAlert } from "./one-minute-alert";
@@ -55,15 +60,31 @@ interface StaseConfig {
   icon: React.ElementType;
 }
 
-export function LombaExamContainer() {
+export function LombaExamContainer({ initialSession, preferredContestId, sessionExpired }: {
+  initialSession: ProductSession | null;
+  preferredContestId?: string;
+  sessionExpired: boolean;
+}) {
+  const [session, setSession] = React.useState(initialSession);
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
+  useProductSessionExpiry(session?.expiresAt);
+
+  async function handleLogout() {
+    setIsLoggingOut(true);
+    try {
+      stopCelebratoryFanfare();
+      await logoutToLomba();
+    } catch {
+      triggerErrorAlert("Gagal Keluar", "Sesi belum bisa diakhiri. Silakan coba lagi.");
+      setIsLoggingOut(false);
+    }
+  }
+
   // Simli Virtual Avatar: connect HANYA saat di Pos 1 (step 2) atau Pos 5 (step 6), stase lain disconnect
   const simli = useSimliAvatar({ autoConnect: false });
 
-  // Akses fungsi pemuat konfigurasi API (Simli & Gemini) dari store
-  const loadConfigs = useSysConfigStore((s) => s.loadConfigs);
-
   // Prologue & Auth state: story prologue -> team login -> patient intro
-  const [showProlog, setShowProlog] = React.useState<boolean>(true);
+  const [showProlog, setShowProlog] = React.useState(!initialSession && !sessionExpired);
   const [isLoggedIn, setIsLoggedIn] = React.useState<boolean>(false);
 
   // Data lomba & kasus dari hasil auth API
@@ -219,34 +240,17 @@ export function LombaExamContainer() {
     }
   }, [currentStep, currentStaseConfig]);
 
-  // Kelola konfigurasi backend & koneksi Simli:
-  // HANYA muat config dan hubungkan Simli saat di Pos 1 (step 2) atau Pos 5 (step 6) jika button LIVE (isAiEnabled) diaktifkan
   const simliRef = React.useRef(simli);
   simliRef.current = simli;
 
   React.useEffect(() => {
     const isInteractiveAiStep = (currentStep === 2 || currentStep === 6) && isAiEnabled;
     if (isInteractiveAiStep) {
-      console.log(
-        `%c[Simli Manager] 🟡 Masuk Pos ${currentStep === 2 ? 1 : 5} dengan Mode LIVE aktif. Memuat konfigurasi backend & menghubungkan Simli Avatar...`,
-        "background: #1e3a8a; color: #ffffff; font-weight: bold; padding: 2px 6px; border-radius: 4px;",
-      );
-      // Muat config terlebih dahulu (menggunakan Bearer token hasil login) sebelum connect Simli
-      loadConfigs()
-        .then(() => {
-          return simliRef.current.connect(true);
-        })
-        .catch(() => {
-          console.log("[Simli Manager] 🟠 Gagal menghubungkan Simli, fallback ke mode foto.");
-        });
+      void simliRef.current.connect(true);
     } else {
-      console.log(
-        `%c[Simli Manager] ⚪ Memutuskan (disconnect) Simli Avatar di luar pos interaktif AI atau mode statis (Pos ${currentStep}, AI ${isAiEnabled ? "ON" : "OFF"})...`,
-        "background: #475569; color: #ffffff; font-weight: bold; padding: 2px 6px; border-radius: 4px;",
-      );
       simliRef.current.disconnect();
     }
-  }, [currentStep, isAiEnabled, loadConfigs]);
+  }, [currentStep, isAiEnabled]);
 
   // Pastikan Simli disconnect saat komponen lomba unmount
   React.useEffect(() => {
@@ -402,6 +406,20 @@ export function LombaExamContainer() {
   };
 
   const handleStartCircuit = () => {
+    // Validasi rentang tanggal lomba sebelum peserta memulai sirkuit
+    if (authResult?.contestDatestart && authResult?.contestDateend) {
+      const dateStatus = checkContestDateStatus({
+        contest_name: authResult.contestName,
+        contest_datestart: authResult.contestDatestart,
+        contest_dateend: authResult.contestDateend,
+      });
+
+      if (!dateStatus.isOpen) {
+        triggerErrorAlert("Peringatan Jadwal Lomba", dateStatus.message);
+        return;
+      }
+    }
+
     // Tidak menembak trx_response di sini. Peserta hanya berpindah dari Preview Kasus (Step 1) ke Pos 1 (Step 2).
     playTransitionChime();
     setCurrentStep(2);
@@ -623,6 +641,10 @@ export function LombaExamContainer() {
       {!isLoggedIn && !showProlog && (
         <div className="relative z-20 w-full flex-1 flex flex-col">
           <LombaAuthScreen
+            session={session}
+            preferredContestId={preferredContestId}
+            sessionExpired={sessionExpired}
+            onSessionChange={setSession}
             onLoginSuccess={handleLoginSuccess}
           />
         </div>
@@ -633,6 +655,19 @@ export function LombaExamContainer() {
       {/* ============================================================ */}
       {isLoggedIn && (
         <main className="relative z-20 flex-1 w-full max-w-full overflow-x-hidden p-4 sm:p-6 lg:p-8 flex flex-col gap-4">
+          <div className={cn("mx-auto flex w-full justify-end", currentStep === 1 ? "max-w-6xl" : "max-w-7xl")}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className={cn(lombaSecondaryButton, "h-9 gap-2 px-4 text-xs has-data-[icon=inline-start]:pl-4")}
+              disabled={isLoggingOut}
+              onClick={handleLogout}
+            >
+              {isLoggingOut ? <Spinner data-icon="inline-start" /> : <LogOut data-icon="inline-start" />}
+              {isLoggingOut ? "Mengakhiri sesi…" : "Keluar"}
+            </Button>
+          </div>
           {/* Step 1: Patient Intro & Circuit Guide Screen */}
           {currentStep === 1 && (
             <div className="w-full max-w-6xl mx-auto my-auto">
@@ -755,10 +790,7 @@ export function LombaExamContainer() {
                 groupName={activeKelompokNama}
                 kasus={activeKasus}
                 hasAudioRecorder={hasAudioRecorder}
-                onBackToHome={() => {
-                  stopCelebratoryFanfare();
-                  window.location.href = "/";
-                }}
+                onBackToHome={handleLogout}
               />
             </div>
           )}

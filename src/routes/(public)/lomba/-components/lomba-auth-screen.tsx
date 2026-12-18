@@ -1,19 +1,25 @@
-import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  ArrowLeft,
   ArrowRight,
+  CalendarClock,
   CheckCircle2,
   Crown,
   KeyRound,
   LayoutDashboard,
   Lock,
+  ShieldAlert,
   Sparkles,
   Trophy,
   Users,
 } from "lucide-react";
+import * as React from "react";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -24,15 +30,120 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { authService } from "@/services/api/auth-service";
+import { Spinner } from "@/components/ui/spinner";
+import { requiredText, useFieldValidation } from "@/hooks/use-field-validation";
+import { getLeaderTeams, isAdminRole, isParticipantRole } from "@/lib/product-access";
+import { parseProductDate } from "@/lib/product-datetime";
+import { cn } from "@/lib/utils";
+import type { Kasus } from "@/routes/(admin)/dashboard/master/kasus/-components/data";
+import { authService, logoutToLomba } from "@/services/api/auth-service";
+import { mapApiDetailToKasus } from "@/services/api/case-mapper";
 import { caseService } from "@/services/api/case-service";
 import { trxResponseService } from "@/services/api/trx-response-service";
-import { mapApiDetailToKasus } from "@/services/api/case-mapper";
-import { setAuthToken, setAuthUser } from "@/lib/api/api-helper";
 import { triggerErrorAlert } from "@/stores/error-alert-store";
-import type { ContestTeamInfo } from "@/types/api";
-import type { Kasus } from "@/routes/(admin)/dashboard/master/kasus/-components/data";
+import { currentLombaTheme, lombaSecondaryButton } from "@/styles/lomba-theme";
+import type { ProductSession } from "@/types/api/auth";
 import { playCtaClickSound, playTransitionChime } from "./lomba-sound-effects";
+
+const primaryButton = cn(
+  currentLombaTheme.btnPrimary,
+  currentLombaTheme.borderGold,
+  "h-auto min-h-12 w-full cursor-pointer gap-2 rounded-xl py-2 font-serif text-xs font-bold",
+  "tracking-widest whitespace-normal uppercase focus-visible:border-amber-300 focus-visible:ring-amber-300/40",
+);
+const noticePanel = cn(
+  currentLombaTheme.cardBg,
+  currentLombaTheme.borderGold,
+  currentLombaTheme.textGold,
+  "rounded-xl border p-3",
+);
+
+export interface ContestDateStatus {
+  isValid: boolean;
+  isOpen: boolean;
+  reason: "valid" | "not_started" | "ended" | "invalid_date" | "closed_by_admin";
+  statusBadge: "OPEN" | "BELUM DIBUKA" | "SUDAH BERAKHIR" | "TIDAK AKTIF";
+  message: string;
+}
+
+/**
+ * Pengecekan validitas rentang tanggal pelaksanaan lomba.
+ * Mengembalikan status apakah lomba sedang buka atau di luar rentang waktu yang valid.
+ */
+export function checkContestDateStatus(contest?: {
+  contest_name?: string;
+  contest_datestart?: string;
+  contest_dateend?: string;
+  contest_datestart_text?: string;
+  contest_dateend_text?: string;
+  is_open?: boolean;
+  status?: string;
+}): ContestDateStatus {
+  if (!contest || !contest.contest_datestart || !contest.contest_dateend) {
+    return {
+      isValid: false,
+      isOpen: false,
+      reason: "invalid_date",
+      statusBadge: "TIDAK AKTIF",
+      message: "Rentang tanggal lomba belum ditentukan atau tidak valid.",
+    };
+  }
+
+  const start = new Date(parseProductDate(contest.contest_datestart));
+  const end = new Date(parseProductDate(contest.contest_dateend));
+
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
+    return {
+      isValid: false,
+      isOpen: false,
+      reason: "invalid_date",
+      statusBadge: "TIDAK AKTIF",
+      message: "Rentang tanggal pelaksanaan lomba tidak valid.",
+    };
+  }
+
+  const now = new Date();
+  if (now < start) {
+    const startText = contest.contest_datestart_text || start.toLocaleString("id-ID");
+    const endText = contest.contest_dateend_text || end.toLocaleString("id-ID");
+    return {
+      isValid: true,
+      isOpen: false,
+      reason: "not_started",
+      statusBadge: "BELUM DIBUKA",
+      message: `Lomba "${contest.contest_name || "Lomba"}" belum dibuka. Jadwal pelaksanaan: ${startText} s/d ${endText}.`,
+    };
+  }
+
+  if (now > end) {
+    const endText = contest.contest_dateend_text || end.toLocaleString("id-ID");
+    return {
+      isValid: true,
+      isOpen: false,
+      reason: "ended",
+      statusBadge: "SUDAH BERAKHIR",
+      message: `Lomba "${contest.contest_name || "Lomba"}" telah berakhir pada ${endText}. Anda tidak dapat mengikuti lomba ini.`,
+    };
+  }
+
+  if (contest.is_open === false || contest.status?.toUpperCase() === "CLOSED") {
+    return {
+      isValid: true,
+      isOpen: false,
+      reason: "closed_by_admin",
+      statusBadge: "TIDAK AKTIF",
+      message: `Lomba "${contest.contest_name || "Lomba"}" saat ini sedang dinonaktifkan oleh panitia.`,
+    };
+  }
+
+  return {
+    isValid: true,
+    isOpen: true,
+    reason: "valid",
+    statusBadge: "OPEN",
+    message: "Lomba sedang berlangsung dan dapat diikuti.",
+  };
+}
 
 /** Shape yang dikirim ke parent setelah auth berhasil & kasus di-resolve */
 export interface LombaAuthResult {
@@ -50,96 +161,68 @@ export interface LombaAuthResult {
 }
 
 interface LombaAuthScreenProps {
+  session: ProductSession | null;
+  preferredContestId?: string;
+  sessionExpired: boolean;
+  onSessionChange: (session: ProductSession) => void;
   onLoginSuccess: (result: LombaAuthResult) => void;
 }
 
-export function LombaAuthScreen({ onLoginSuccess }: LombaAuthScreenProps) {
-  // ── Step 1: Form login ──────────────────────────────────────────────────
-  const [username, setUsername] = React.useState<string>("peserta1");
-  const [password, setPassword] = React.useState<string>("peserta1");
-  const [errorMsg, setErrorMsg] = React.useState<string>("");
-  const [isLoading, setIsLoading] = React.useState<boolean>(false);
-  const [isPesertaOrJuri, setIsPesertaOrJuri] = React.useState<boolean>(true);
-  const [loggedInUser, setLoggedInUser] = React.useState<{ user_name?: string; role_name?: string } | null>(null);
+export function LombaAuthScreen({
+  session,
+  preferredContestId,
+  sessionExpired,
+  onSessionChange,
+  onLoginSuccess,
+}: LombaAuthScreenProps) {
+  const [username, setUsername] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const form = useFieldValidation({
+    username:
+      requiredText(username, "Username") ?? (username.trim().length > 150 ? "Username maksimal 150 karakter." : undefined),
+    password:
+      requiredText(password, "Password") ?? (password.length > 256 ? "Password maksimal 256 karakter." : undefined),
+  });
+  const [errorMsg, setErrorMsg] = React.useState(sessionExpired ? "Sesi telah berakhir. Silakan masuk kembali." : "");
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [isLoadingKasus, setIsLoadingKasus] = React.useState(false);
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
+  const [selectedTeam, setSelectedTeamId] = React.useState("");
+  const loggedInUser = session?.user;
+  const isPeserta = isParticipantRole(loggedInUser?.role_id);
+  const canOpenDashboard = isAdminRole(loggedInUser?.role_id);
+  const loginStep = session ? "select-lomba" : "form";
+  const availableTeams = isPeserta ? getLeaderTeams(session?.contest_team ?? []) : [];
+  const initialTeam = availableTeams.find((team) => String(team.contest.contest_id) === preferredContestId)
+    ?? availableTeams.find((team) => checkContestDateStatus(team.contest).isOpen)
+    ?? availableTeams[0];
+  const selectedTeamId = selectedTeam || (initialTeam ? String(initialTeam.contestteam_id) : "");
 
-  // ── Step 2: Pilih lomba setelah login berhasil ─────────────────────────
-  const [loginStep, setLoginStep] = React.useState<"form" | "select-lomba">("form");
-  const [availableTeams, setAvailableTeams] = React.useState<ContestTeamInfo[]>([]);
-  const [selectedTeamId, setSelectedTeamId] = React.useState<string>("");
+  async function handleLogout() {
+    setIsLoggingOut(true);
+    setErrorMsg("");
+    try {
+      await logoutToLomba();
+    } catch {
+      setErrorMsg("Sesi belum bisa diakhiri. Silakan coba lagi.");
+      setIsLoggingOut(false);
+    }
+  }
 
-  // ── Step 3: Loading kasus detail ──────────────────────────────────────
-  const [isLoadingKasus, setIsLoadingKasus] = React.useState<boolean>(false);
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // STEP 1: Login → validasi token → filter contest_team is_leader=true
-  // ─────────────────────────────────────────────────────────────────────────
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
 
-    if (!username.trim()) {
-      const msg = "Masukkan username peserta.";
-      setErrorMsg(msg);
-      triggerErrorAlert("Peringatan Form", msg);
-      return;
-    }
-    if (!password.trim()) {
-      const msg = "Masukkan password atau token tim.";
-      setErrorMsg(msg);
-      triggerErrorAlert("Peringatan Form", msg);
-      return;
-    }
+    if (isLoading || !form.validate()) return;
 
     playCtaClickSound();
     setIsLoading(true);
 
     try {
-      const res = await authService.login({
-        user_name: username.trim(),
-        user_password: password.trim(),
-      });
-
-      if (!res.status || !res.data?.token?.token) {
-        throw new Error(res.message || "Gagal melakukan autentikasi ke server.");
-      }
-
-      // Simpan token untuk request berikutnya
-      setAuthToken(res.data.token.token);
-      if (res.data.user) {
-        setAuthUser(res.data.user);
-        setLoggedInUser(res.data.user);
-      }
-
-      // Periksa apakah user adalah Peserta atau Juri
-      const userRole = res.data.user?.role_id;
-      const roleName = (res.data.user?.role_name || "").toLowerCase();
-      const isParticipantOrJudge =
-        userRole === 4 ||
-        userRole === 5 ||
-        roleName.includes("peserta") ||
-        roleName.includes("juri") ||
-        roleName.includes("penilai");
-
-      setIsPesertaOrJuri(isParticipantOrJudge);
-
-      // User selain role peserta dan juri HANYA muncul tombol ke dashboard
-      if (!isParticipantOrJudge) {
-        setAvailableTeams([]);
-        setLoginStep("select-lomba");
-        return;
-      }
-
-      // Filter hanya team di mana user adalah leader
-      const leaderTeams = (res.data.contest_team || []).filter((t) => t.is_leader === true);
-
-      if (leaderTeams.length === 0) {
-        throw new Error("Akun ini tidak terdaftar sebagai ketua tim di lomba manapun.");
-      }
-
-      setAvailableTeams(leaderTeams);
-      // Pre-select team pertama
-      setSelectedTeamId(String(leaderTeams[0].contestteam_id));
-      setLoginStep("select-lomba");
+      const profile = await authService.login({ user_name: username.trim(), user_password: password });
+      form.reset();
+      setPassword("");
+      onSessionChange(profile);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan saat masuk ke sirkuit.";
       setErrorMsg(msg);
@@ -158,16 +241,11 @@ export function LombaAuthScreen({ onLoginSuccess }: LombaAuthScreenProps) {
     const selectedTeam = availableTeams.find((t) => String(t.contestteam_id) === selectedTeamId);
     if (!selectedTeam) return;
 
-    // Validasi lomba masih OPEN berdasarkan tanggal
-    const now = new Date();
-    const datestart = new Date(selectedTeam.contest.contest_datestart);
-    const dateend = new Date(selectedTeam.contest.contest_dateend);
-    const isOpen = now >= datestart && now <= dateend;
-
-    if (!isOpen) {
-      const msg = `Lomba "${selectedTeam.contest.contest_name}" belum dibuka atau sudah berakhir.`;
-      setErrorMsg(msg);
-      triggerErrorAlert("Lomba Tidak Aktif", msg);
+    // Validasi ketat rentang tanggal lomba (jangan allow jika di luar rentang waktu lomba)
+    const dateStatus = checkContestDateStatus(selectedTeam.contest);
+    if (!dateStatus.isOpen) {
+      setErrorMsg(dateStatus.message);
+      triggerErrorAlert("Jadwal Lomba Tidak Aktif", dateStatus.message);
       return;
     }
 
@@ -205,35 +283,7 @@ export function LombaAuthScreen({ onLoginSuccess }: LombaAuthScreenProps) {
             (r) => String(r.response_contestteam_id) === String(selectedTeam.contestteam_id),
           )
           : null;
-        if (matched) {
-          if (matched.response_id) {
-            resolvedResponseId = Number(matched.response_id);
-          }
-
-          // Validasi: pastikan user tidak bisa masuk sirkuit jika semua pos sudah selesai dilakukan
-          const completedCount =
-            matched.pos_completed_count ??
-            matched.pos?.filter((p) => p.is_completed).length ??
-            matched.pos_completed?.length ??
-            0;
-          const totalCount =
-            matched.pos_total_count ??
-            matched.pos?.length ??
-            (Array.isArray(caseRes.data.quest) && caseRes.data.quest.length > 0
-              ? caseRes.data.quest.length
-              : 5);
-
-          const isAllCompleted =
-            matched.response_is_submited === 1 ||
-            (totalCount > 0 && completedCount >= totalCount);
-
-          // if (isAllCompleted) {
-          //   const msg = `Tim "${selectedTeam.contestteam_name}" telah menyelesaikan seluruh pos (${completedCount}/${totalCount}) pada sirkuit ini. Akses masuk sirkuit telah ditutup.`;
-          //   setErrorMsg(msg);
-          //   triggerErrorAlert("Sirkuit Telah Selesai", msg);
-          //   return;
-          // }
-        }
+        if (matched?.response_id) resolvedResponseId = Number(matched.response_id);
       } catch (err) {
         console.warn("[Auth Screen] Gagal memuat existing trx_response:", err);
       }
@@ -265,6 +315,21 @@ export function LombaAuthScreen({ onLoginSuccess }: LombaAuthScreenProps) {
   // ─────────────────────────────────────────────────────────────────────────
   // RENDER
   // ─────────────────────────────────────────────────────────────────────────
+  const team = availableTeams.find((item) => String(item.contestteam_id) === selectedTeamId);
+  const dateStatus = team && checkContestDateStatus(team.contest);
+  const changeAccountButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      onClick={handleLogout}
+      disabled={isLoggingOut}
+      className={cn(lombaSecondaryButton, "h-11 text-xs")}
+    >
+      {isLoggingOut ? <Spinner data-icon="inline-start" /> : <ArrowLeft data-icon="inline-start" />}
+      Masuk dengan Akun Lain
+    </Button>
+  );
+
   return (
     <div className="relative min-h-screen w-full flex flex-col items-center justify-center p-3 sm:p-6 lg:p-10 select-none overflow-hidden">
       {/* Dynamic Keyframes for Float & Breathing Animation */}
@@ -378,86 +443,105 @@ export function LombaAuthScreen({ onLoginSuccess }: LombaAuthScreenProps) {
         {/* ============================================================ */}
         {/* KOLOM KANAN (FORM LOGIN TIM & AUTENTIKASI PESERTA)          */}
         {/* ============================================================ */}
-        <div className="lg:col-span-5 flex flex-col justify-between bg-[#140e08]/90 p-6 sm:p-10 text-[#f3e5ab]">
+        <div
+          className={cn(
+            "flex min-w-0 flex-col justify-between p-6 sm:p-10 lg:col-span-5",
+            currentLombaTheme.textGold,
+          )}
+        >
 
           {/* Form Header */}
           <div className="flex flex-col gap-1.5 border-b border-[#8c6d23]/30 pb-5">
             <div className="flex items-center gap-2">
               <div className="flex size-8 items-center justify-center rounded-lg bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/40">
-                {loginStep === "select-lomba" ? (
-                  <Trophy className="size-4" />
-                ) : (
-                  <Lock className="size-4" />
-                )}
+                {isPeserta ? <Trophy className="size-4" /> : <Lock className="size-4" />}
               </div>
               <h2 className="font-serif font-bold text-lg text-[#fff8db]">
-                {loginStep === "select-lomba" ? "Pilih Lomba" : "Autentikasi Tim Peserta"}
+                {loginStep === "form" ? "Autentikasi Tim Peserta" : isPeserta ? "Pilih Lomba" : "Akses Akun"}
               </h2>
             </div>
-            <p className="text-xs text-[#e6d59c]/80 leading-relaxed">
-              {loginStep === "select-lomba"
-                ? "Pilih lomba yang ingin Anda ikuti, lalu tekan Mulai Sirkuit."
-                : "Silakan masukkan username dan password Tim Ketua untuk membuka stase ujian sirkuit."}
-            </p>
+            {(loginStep === "form" || availableTeams.length > 0) && (
+              <p className="text-xs leading-relaxed opacity-80">
+                {loginStep === "select-lomba"
+                  ? "Pilih lomba yang ingin Anda ikuti, lalu tekan Masuk ke Arena Ujian."
+                  : "Silakan masukkan username dan password ketua tim untuk membuka stase ujian sirkuit."}
+              </p>
+            )}
           </div>
+
+          {errorMsg && (
+            <Alert className="mt-4 rounded-xl border-red-500/40 bg-red-500/10 text-red-200">
+              <ShieldAlert />
+              <AlertDescription className="min-w-0 wrap-anywhere text-current text-xs">
+                {errorMsg}
+              </AlertDescription>
+            </Alert>
+          )}
 
           {/* ── STEP 1: FORM LOGIN ────────────────────────────────────────── */}
           {loginStep === "form" && (
-            <form onSubmit={handleLoginSubmit} className="my-6 flex flex-col gap-5">
-              {/* Error Message */}
-              {errorMsg && (
-                <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300 flex items-center gap-2 animate-in fade-in">
-                  <span>&bull; {errorMsg}</span>
-                </div>
-              )}
-
+            <form
+              noValidate
+              onSubmit={handleLoginSubmit}
+              onChange={() => setErrorMsg("")}
+              className="my-6 flex flex-col gap-5"
+            >
               {/* Input Username */}
-              <div className="grid gap-2">
-                <Label htmlFor="auth-username" className="font-serif text-xs font-semibold text-[#fff8db] flex items-center gap-1.5">
+              <Field data-invalid={form.invalid("username")} className="gap-2">
+                <FieldLabel htmlFor="auth-username" className="font-serif text-xs font-semibold text-[#fff8db] flex items-center gap-1.5">
                   <Users className="size-3.5 text-[#d4af37]" />
                   Username <span className="text-red-400">*</span>
-                </Label>
+                </FieldLabel>
                 <Input
                   id="auth-username"
-                  placeholder="Masukkan Username Peserta"
+                  {...form.props("username")}
+                  maxLength={150}
+                  placeholder="Masukkan username akun"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="h-11 bg-[#1d140b] border-[#8c6d23]/60 text-xs text-[#fff8db] placeholder:text-[#e6d59c]/40 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37]"
                   required
                   autoComplete="username"
                 />
-              </div>
+                {form.error("username", "text-xs text-red-200")}
+              </Field>
 
               {/* Input Password */}
-              <div className="grid gap-2">
-                <Label htmlFor="auth-password" className="font-serif text-xs font-semibold text-[#fff8db] flex items-center gap-1.5">
+              <Field data-invalid={form.invalid("password")} className="gap-2">
+                <FieldLabel htmlFor="auth-password" className="font-serif text-xs font-semibold text-[#fff8db] flex items-center gap-1.5">
                   <KeyRound className="size-3.5 text-[#d4af37]" />
                   Password <span className="text-red-400">*</span>
-                </Label>
+                </FieldLabel>
                 <Input
                   id="auth-password"
+                  {...form.props("password")}
+                  maxLength={256}
                   type="password"
-                  placeholder="Masukkan PIN Tim (cth: 1234)"
+                  placeholder="Masukkan password akun"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="h-11 bg-[#1d140b] border-[#8c6d23]/60 text-xs text-[#fff8db] placeholder:text-[#e6d59c]/40 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37]"
                   required
                   autoComplete="current-password"
                 />
-              </div>
+                {form.error("password", "text-xs text-red-200")}
+              </Field>
 
               {/* Submit Button */}
               <Button
                 type="submit"
                 disabled={isLoading}
-                className="h-12 w-full mt-2 rounded-xl bg-gradient-to-r from-[#8c6d23] via-[#d4af37] to-[#8c6d23] text-[#14100c] text-xs font-serif font-bold tracking-widest uppercase shadow-[0_0_20px_rgba(212,175,55,0.4)] hover:brightness-110 transition-all cursor-pointer border border-[#fff8db]/60 gap-2 active:scale-98"
+                className={cn(primaryButton, "mt-2")}
               >
                 {isLoading ? (
-                  <span>Memverifikasi Akun...</span>
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    <span>Memverifikasi akun…</span>
+                  </>
                 ) : (
                   <>
                     <span>Masuk</span>
-                    <ArrowRight className="size-4 stroke-[2.5]" />
+                    <ArrowRight data-icon="inline-end" />
                   </>
                 )}
               </Button>
@@ -467,18 +551,10 @@ export function LombaAuthScreen({ onLoginSuccess }: LombaAuthScreenProps) {
           {/* ── STEP 2: PILIH LOMBA ATAU AKSES DASHBOARD ────────────────── */}
           {loginStep === "select-lomba" && (
             <div className="my-6 flex flex-col gap-5">
-              {/* Error Message */}
-              {errorMsg && (
-                <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300 flex items-center gap-2 animate-in fade-in">
-                  <span>&bull; {errorMsg}</span>
-                </div>
-              )}
-
-              {/* TAMPILAN KHUSUS: User selain role Peserta dan Juri hanya muncul tombol ke Dashboard */}
-              {!isPesertaOrJuri ? (
+              {!isPeserta ? (
                 <div className="flex flex-col gap-4 text-center py-2 animate-in fade-in">
-                  <div className="p-4 rounded-xl border border-[#d4af37]/40 bg-[#1f150b]/80 text-[#f3e5ab] flex flex-col gap-2 text-left shadow-lg">
-                    <div className="flex items-center justify-between">
+                  <div className={cn(noticePanel, "flex flex-col gap-2 p-4 text-left")}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs text-[#d4af37] font-serif font-bold flex items-center gap-1.5">
                         <LayoutDashboard className="size-4 text-[#d4af37]" />
                         Hak Akses Sistem
@@ -487,92 +563,115 @@ export function LombaAuthScreen({ onLoginSuccess }: LombaAuthScreenProps) {
                         {loggedInUser?.role_name || "NON-PESERTA"}
                       </Badge>
                     </div>
-                    <p className="text-xs text-[#fff8db] font-semibold mt-1">
-                      Selamat Datang, <strong>{loggedInUser?.user_name || "Pengguna"}</strong>
+                    <p className="mt-1 text-xs font-semibold wrap-anywhere">
+                      Selamat datang, <strong>{loggedInUser?.user_name || "Pengguna"}</strong>
                     </p>
-                    <p className="text-[11px] text-[#e6d59c]/80 leading-relaxed">
-                      Akun ini terdaftar sebagai peran <strong>{loggedInUser?.role_name || "Staf/Admin"}</strong>. Silakan masuk ke Dashboard untuk mengelola konfigurasi lomba, master data, dan penilaian.
-                    </p>
+                    {canOpenDashboard && (
+                      <p className="text-xs leading-relaxed opacity-80">
+                        Buka Dashboard untuk mengelola lomba, data master, dan penilaian.
+                      </p>
+                    )}
                   </div>
 
-                  <Button
-                    size="lg"
-                    className="h-12 w-full rounded-xl bg-gradient-to-r from-[#8c6d23] via-[#d4af37] to-[#8c6d23] text-[#14100c] text-xs font-serif font-bold tracking-widest uppercase shadow-[0_0_20px_rgba(212,175,55,0.4)] hover:brightness-110 transition-all cursor-pointer border border-[#fff8db]/60 gap-2 active:scale-98"
-                    nativeButton={false}
-                    render={<Link to="/dashboard" />}
-                  >
-                    <LayoutDashboard className="size-4.5 stroke-[2.5]" />
-                    <span>Menuju Dashboard</span>
-                    <ArrowRight className="size-4 stroke-[2.5]" />
-                  </Button>
+                  {canOpenDashboard ? (
+                    <Button
+                      size="lg"
+                      className={primaryButton}
+                      nativeButton={false}
+                      render={<Link to="/dashboard" />}
+                    >
+                      <LayoutDashboard data-icon="inline-start" />
+                      <span>Menuju Dashboard</span>
+                      <ArrowRight data-icon="inline-end" />
+                    </Button>
+                  ) : (
+                    <Alert className={noticePanel}>
+                      <ShieldAlert />
+                      <AlertDescription className="text-xs leading-relaxed text-current">
+                        Hanya Administrator dan Root yang dapat membuka Dashboard.
+                      </AlertDescription>
+                    </Alert>
+                  )}
 
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setLoginStep("form");
-                      setErrorMsg("");
-                    }}
-                    className="h-9 text-xs text-[#e6d59c]/70 hover:text-[#fff8db] hover:bg-[#d4af37]/10"
-                  >
-                    &larr; Masuk dengan Akun Lain
-                  </Button>
+                  {changeAccountButton}
                 </div>
+              ) : !availableTeams.length ? (
+                <>
+                  <Empty className={noticePanel}>
+                    <EmptyHeader>
+                      <EmptyTitle className="font-serif font-bold">Belum ada lomba</EmptyTitle>
+                      <EmptyDescription className="text-xs text-current">
+                        Akun ini belum terdaftar sebagai ketua tim. Hubungi panitia untuk memeriksa keanggotaan Anda.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                  {changeAccountButton}
+                </>
               ) : (
                 <>
-                  {/* Select Lomba untuk Peserta / Juri */}
-                  <div className="grid gap-2">
+                  {/* Pilih lomba */}
+                  <div className="grid min-w-0 gap-2">
                     <Label htmlFor="select-lomba" className="font-serif text-xs font-semibold text-[#fff8db] flex items-center gap-1.5">
                       <Crown className="size-3.5 text-[#d4af37]" />
                       Pilih Lomba <span className="text-red-400">*</span>
                     </Label>
                     <Select
                       value={selectedTeamId}
-                      onValueChange={(val) => val && setSelectedTeamId(val)}
+                      onValueChange={(val) => {
+                        if (val) {
+                          setErrorMsg("");
+                          setSelectedTeamId(val);
+                        }
+                      }}
                     >
                       <SelectTrigger
                         id="select-lomba"
-                        className="w-full h-11 bg-[#1d140b] border-[#8c6d23]/60 text-xs text-[#fff8db] focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37]"
+                        className={cn(
+                          noticePanel,
+                          "w-full min-w-0 text-xs focus-visible:ring-amber-300/40 data-[size=default]:h-11",
+                        )}
                       >
-                        <SelectValue placeholder="Pilih lomba...">
-                          {(() => {
-                            const selected = availableTeams.find((t) => String(t.contestteam_id) === selectedTeamId);
-                            return selected
-                              ? `${selected.contest.contest_name} (${selected.contestteam_name})`
-                              : undefined;
-                          })()}
+                        <SelectValue className="min-w-0" placeholder="Pilih lomba...">
+                          {team && (
+                            <span className="truncate">
+                              {team.contest.contest_name} ({team.contestteam_name})
+                            </span>
+                          )}
                         </SelectValue>
                       </SelectTrigger>
-                      <SelectContent className="bg-[#1a1209] border-[#8c6d23] text-[#fff8db]">
+                      <SelectContent className={cn(noticePanel, "p-0")}>
                         <SelectGroup>
                           {availableTeams.map((team) => {
-                            const now = new Date();
-                            const datestart = new Date(team.contest.contest_datestart);
-                            const dateend = new Date(team.contest.contest_dateend);
-                            const isOpen = now >= datestart && now <= dateend;
+                            const dateStatus = checkContestDateStatus(team.contest);
 
                             return (
                               <SelectItem
                                 key={team.contestteam_id}
                                 value={String(team.contestteam_id)}
                                 label={`${team.contest.contest_name} (${team.contestteam_name})`}
-                                className="text-xs focus:bg-[#d4af37]/20 focus:text-[#fff8db] cursor-pointer"
+                                className={cn(
+                                  "cursor-pointer text-xs focus:bg-amber-400/15 focus:text-amber-50",
+                                  "*:min-w-0 [--accent-foreground:var(--color-amber-50)]",
+                                )}
                               >
-                                <div className="flex flex-col gap-0.5 py-0.5">
+                                <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5">
                                   <div className="flex items-center gap-1.5">
                                     <Crown className="size-3 text-[#d4af37] shrink-0" />
                                     <span className="font-semibold truncate">{team.contest.contest_name}</span>
-                                    {isOpen ? (
-                                      <span className="text-[9px] font-bold uppercase bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded-full ml-auto shrink-0">
-                                        OPEN
-                                      </span>
-                                    ) : (
-                                      <span className="text-[9px] font-bold uppercase bg-red-500/20 text-red-400 px-1.5 py-0.5 rounded-full ml-auto shrink-0">
-                                        CLOSED
-                                      </span>
-                                    )}
+                                    <Badge
+                                      className={cn(
+                                        "ml-auto px-1.5 text-[10px] font-bold",
+                                        dateStatus.isOpen
+                                          ? "bg-emerald-500/20 text-emerald-300"
+                                          : dateStatus.reason === "not_started"
+                                            ? "bg-amber-500/20 text-amber-200"
+                                            : "bg-red-500/20 text-red-200",
+                                      )}
+                                    >
+                                      {dateStatus.isOpen ? "DIBUKA" : dateStatus.statusBadge}
+                                    </Badge>
                                   </div>
-                                  <span className="text-[10px] text-[#e6d59c]/60 ml-4.5">{team.contestteam_name}</span>
+                                  <span className="ml-4.5 truncate text-[11px] opacity-80">{team.contestteam_name}</span>
                                 </div>
                               </SelectItem>
                             );
@@ -582,66 +681,91 @@ export function LombaAuthScreen({ onLoginSuccess }: LombaAuthScreenProps) {
                     </Select>
                   </div>
 
-                  {/* Preview Kasus dari Team yang dipilih */}
-                  {(() => {
-                    const team = availableTeams.find((t) => String(t.contestteam_id) === selectedTeamId);
-                    if (!team) return null;
-                    return (
-                      <div className="rounded-xl border border-[#8c6d23]/40 bg-[#1f150b]/60 p-3 flex flex-col gap-2 text-xs">
-                        <div className="flex items-center gap-1.5 text-[#d4af37] font-semibold font-serif text-[11px] uppercase tracking-wider">
+                  {team && dateStatus && (
+                    <div className="flex flex-col gap-3">
+                      {!dateStatus.isOpen && (
+                        <Alert
+                          className={cn(
+                            noticePanel,
+                            dateStatus.reason !== "not_started" && "border-red-500/40 bg-red-500/10 text-red-200",
+                          )}
+                        >
+                          {dateStatus.reason === "not_started" ? <CalendarClock /> : <ShieldAlert />}
+                          <AlertTitle className="font-serif text-xs font-bold tracking-wider">
+                            {dateStatus.statusBadge}
+                          </AlertTitle>
+                          <AlertDescription className="text-xs leading-relaxed wrap-anywhere text-current">
+                            {dateStatus.message}
+                          </AlertDescription>
+                        </Alert>
+                      )}
+
+                      <div className={cn(noticePanel, "flex flex-col gap-2 text-xs")}>
+                        <div className="flex items-center gap-1.5 font-serif font-semibold tracking-wider uppercase">
                           <Sparkles className="size-3" />
                           Skenario Kasus Terhubung
                         </div>
-                        <div className="flex flex-col gap-0.5">
-                          <span className="font-semibold text-[#fff8db] leading-snug">
+                        <div className="flex flex-col gap-0.5 wrap-anywhere">
+                          <span className="font-semibold leading-snug">
                             {team.case?.case_name || "Kasus belum ditautkan"}
                           </span>
                           {team.case?.case_desc && (
-                            <span className="text-[#e6d59c]/70 line-clamp-2 leading-relaxed">
-                              {team.case.case_desc}
-                            </span>
+                            <span className="line-clamp-2 leading-relaxed opacity-80">{team.case.case_desc}</span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1 text-[10px] text-[#e6d59c]/60">
-                          <CheckCircle2 className="size-3 text-emerald-400" />
-                          <span>
-                            {team.contest.contest_datestart_text} s/d {team.contest.contest_dateend_text}
-                          </span>
-                        </div>
+                        {team.contest.contest_datestart_text && team.contest.contest_dateend_text && (
+                          <div className="flex items-center gap-1 text-[11px]">
+                            {dateStatus.isOpen ? (
+                              <CheckCircle2 className="size-3 shrink-0 text-emerald-400" />
+                            ) : (
+                              <CalendarClock className="size-3 shrink-0" />
+                            )}
+                            <span>{team.contest.contest_datestart_text} s/d {team.contest.contest_dateend_text}</span>
+                          </div>
+                        )}
                       </div>
-                    );
-                  })()}
+                    </div>
+                  )}
 
-                  {/* Tombol Navigasi Peserta / Juri */}
-                  <div className="flex gap-3 mt-1">
+                  <div className="mt-1 flex flex-wrap gap-3">
                     <Button
                       type="button"
-                      variant="outline"
-                      onClick={() => {
-                        setLoginStep("form");
-                        setErrorMsg("");
-                      }}
-                      className="h-11 flex-1 rounded-xl border-[#8c6d23]/60 text-[#e6d59c] bg-transparent hover:bg-[#d4af37]/10 text-xs font-serif"
+                      variant="ghost"
+                      onClick={handleLogout}
+                      disabled={isLoggingOut}
+                      className={cn(lombaSecondaryButton, "h-11 flex-auto text-xs")}
                     >
+                      {isLoggingOut ? <Spinner data-icon="inline-start" /> : <ArrowLeft data-icon="inline-start" />}
                       Kembali
                     </Button>
-                    {availableTeams.length > 0 && (
-                      <Button
-                        type="button"
-                        disabled={!selectedTeamId || isLoadingKasus}
-                        onClick={handleSelectLomba}
-                        className="h-11 flex-[2] rounded-xl bg-gradient-to-r from-[#8c6d23] via-[#d4af37] to-[#8c6d23] text-[#14100c] text-xs font-serif font-bold tracking-widest uppercase shadow-[0_0_20px_rgba(212,175,55,0.4)] hover:brightness-110 transition-all cursor-pointer border border-[#fff8db]/60 gap-2 active:scale-98"
-                      >
-                        {isLoadingKasus ? (
-                          <span>Memuat Kasus...</span>
-                        ) : (
-                          <>
-                            <span>Masuk ke Arena Ujian</span>
-                            <ArrowRight className="size-4 stroke-[2.5]" />
-                          </>
-                        )}
-                      </Button>
-                    )}
+                    <Button
+                      type="button"
+                      variant={dateStatus?.isOpen ? "default" : "ghost"}
+                      disabled={!selectedTeamId || isLoadingKasus || !dateStatus?.isOpen}
+                      onClick={handleSelectLomba}
+                      className={cn(
+                        dateStatus?.isOpen ? primaryButton : lombaSecondaryButton,
+                        "h-auto min-h-11 w-auto flex-auto basis-52 text-xs tracking-wider whitespace-normal uppercase",
+                        "disabled:opacity-75",
+                      )}
+                    >
+                      {isLoadingKasus ? (
+                        <>
+                          <Spinner data-icon="inline-start" />
+                          Memuat Kasus…
+                        </>
+                      ) : !dateStatus?.isOpen ? (
+                        <>
+                          <Lock data-icon="inline-start" />
+                          Lomba tidak tersedia
+                        </>
+                      ) : (
+                        <>
+                          <span>Masuk ke Arena Ujian</span>
+                          <ArrowRight data-icon="inline-end" />
+                        </>
+                      )}
+                    </Button>
                   </div>
                 </>
               )}
