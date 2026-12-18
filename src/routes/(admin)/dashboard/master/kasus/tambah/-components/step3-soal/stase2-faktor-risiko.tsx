@@ -2,7 +2,6 @@ import { Activity, Plus, Sparkles, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -12,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { AiKeywordTrigger, FaktorRisikoItem } from "../../../-components/data";
+import { StaseInput } from "./stase-validation";
 
 interface Stase2FaktorRisikoProps {
   faktorRisiko: FaktorRisikoItem[];
@@ -151,7 +151,9 @@ export function Stase2FaktorRisiko({
                 key={item.id}
                 className="grid grid-cols-1 gap-2 rounded-xl border border-border/70 bg-card p-2.5 shadow-2xs sm:grid-cols-[2fr_1.8fr_90px_auto] sm:items-center"
               >
-                <Input
+                <StaseInput
+                  field={`2-jawaban-${item.id}`}
+                  aria-label="Jawaban faktor risiko"
                   placeholder="e.g. Usia Hubungan Seksual Pertama < 20 Tahun"
                   value={item.nama_jawaban}
                   onChange={(e) => handleItemChange(item.id, "nama_jawaban", e.target.value)}
@@ -195,13 +197,15 @@ export function Stase2FaktorRisiko({
                   </SelectContent>
                 </Select>
 
-                <Input
+                <StaseInput
+                  field={`2-skor-${item.id}`}
+                  aria-label="Skor"
                   type="number"
                   min={0}
                   max={100}
                   placeholder="Skor"
-                  value={item.skor}
-                  onChange={(e) => handleItemChange(item.id, "skor", Number(e.target.value) || 0)}
+                  value={Number.isFinite(item.skor) ? item.skor : ""}
+                  onChange={(e) => handleItemChange(item.id, "skor", e.target.valueAsNumber)}
                   className="h-8 text-center text-xs font-bold"
                 />
 

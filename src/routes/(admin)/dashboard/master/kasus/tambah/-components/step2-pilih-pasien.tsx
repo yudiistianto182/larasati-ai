@@ -3,7 +3,7 @@ import { Plus, Trash2, User } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { calculateAge, type Pasien } from "@/routes/(admin)/dashboard/master/pasien/-components/data";
+import { type Pasien, readPatientDates } from "@/routes/(admin)/dashboard/master/pasien/-components/data";
 import { patientService } from "@/services/api";
 import { PasienPickerModal } from "./pasien-picker-modal";
 
@@ -44,8 +44,7 @@ async function fetchAllPatientsOnce(): Promise<Pasien[]> {
           return {
             id: `PSN-${p.patient_id}`,
             nama: p.patient_name || "Pasien",
-            tanggal_lahir: p.patient_birthdate ? p.patient_birthdate.split("T")[0] : "1990-01-01",
-            umur: p.patient_age ?? calculateAge(p.patient_birthdate),
+            ...readPatientDates(p),
             jenis_kelamin: p.patient_gender === "Laki-laki" || p.patient_gender === "L" ? "Laki-laki" : "Perempuan",
             latar_belakang: p.patient_desc || "-",
             atribut: rawAttrs.map((a: any, idx: number) => ({
@@ -53,7 +52,6 @@ async function fetchAllPatientsOnce(): Promise<Pasien[]> {
               key: a.patientattribute_name || a.caseattribute_name || a.attribute_name || a.key || a.name || "Atribut",
               value: String(a.patientattribute_value ?? a.caseattribute_value ?? a.attribute_value ?? a.value ?? "-"),
             })),
-            created_at: p.insert_timestamp ? p.insert_timestamp.split("T")[0] : "2026-08-10",
           };
         });
         cachedPatients = mapped;
@@ -151,7 +149,8 @@ export function Step2PilihPasien({
                           {pasien.nama}
                         </span>
                         <span className="text-[11px] text-muted-foreground">
-                          {pasien.id} &bull; {pasien.umur} th &bull; {pasien.jenis_kelamin}
+                          {pasien.id} &bull; {pasien.umur == null ? "—" : `${pasien.umur} th`} &bull;{" "}
+                          {pasien.jenis_kelamin}
                         </span>
                       </div>
                     </div>

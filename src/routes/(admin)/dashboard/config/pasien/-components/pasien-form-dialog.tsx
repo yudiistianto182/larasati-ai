@@ -1,7 +1,4 @@
 import * as React from "react";
-import { Plus, Sparkles, Trash2 } from "lucide-react";
-
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,8 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -22,7 +19,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-
+import { integerError, requiredText, useFieldValidation } from "@/hooks/use-field-validation";
+import { attributeIssues, PatientAttributes } from "@/routes/(admin)/dashboard/-components/patient-attributes";
 import type { Pasien, PatientAttribute } from "./data";
 
 interface PasienFormDialogProps {
@@ -32,91 +30,46 @@ interface PasienFormDialogProps {
   onSubmit: (pasienData: Omit<Pasien, "id" | "created_at">) => void;
 }
 
-const QUICK_ATTRIBUTE_SUGGESTIONS = [
-  "Golongan Darah",
-  "Tekanan Darah",
-  "Riwayat Alergi",
-  "Kontak Darurat",
-  "Berat Badan",
-  "Tinggi Badan",
-  "Usia Kehamilan",
-  "Riwayat Penyakit",
-];
-
-export function PasienFormDialog({
-  open,
-  onOpenChange,
-  initialData,
-  onSubmit,
-}: PasienFormDialogProps) {
+export function PasienFormDialog({ open, onOpenChange, initialData, onSubmit }: PasienFormDialogProps) {
   const isEditing = Boolean(initialData);
-
   const [nama, setNama] = React.useState("");
-  const [umur, setUmur] = React.useState<string>("");
-  const [jenisKelamin, setJenisKelamin] = React.useState<"Perempuan" | "Laki-laki">("Perempuan");
+  const [umur, setUmur] = React.useState("");
+  const [jenisKelamin, setJenisKelamin] = React.useState<Pasien["jenis_kelamin"]>("Perempuan");
   const [latarBelakang, setLatarBelakang] = React.useState("");
   const [atribut, setAtribut] = React.useState<PatientAttribute[]>([]);
 
-  // Sync form when initialData or open state changes
+  const form = useFieldValidation({
+    nama: requiredText(nama, "Nama pasien"),
+    umur: integerError(umur.trim() ? Number(umur) : Number.NaN, "Umur", 0, 150),
+    jenisKelamin: jenisKelamin === "Perempuan" || jenisKelamin === "Laki-laki" ? undefined : "Pilih jenis kelamin.",
+    latarBelakang: latarBelakang && !latarBelakang.trim() ? "Isi catatan atau kosongkan kolom ini." : undefined,
+    ...attributeIssues(atribut),
+  });
+  const { reset } = form;
+
   React.useEffect(() => {
-    if (open) {
-      if (initialData) {
-        setNama(initialData.nama);
-        setUmur(String(initialData.umur));
-        setJenisKelamin(initialData.jenis_kelamin);
-        setLatarBelakang(initialData.latar_belakang);
-        setAtribut(initialData.atribut.map((a) => ({ ...a })));
-      } else {
-        setNama("");
-        setUmur("");
-        setJenisKelamin("Perempuan");
-        setLatarBelakang("");
-        setAtribut([
-          { id: `attr-${Date.now()}-1`, key: "Golongan Darah", value: "" },
-          { id: `attr-${Date.now()}-2`, key: "Tekanan Darah", value: "" },
-        ]);
-      }
-    }
-  }, [open, initialData]);
+    if (!open) return;
+    reset();
+    setNama(initialData?.nama ?? "");
+    setUmur(initialData ? String(initialData.umur) : "");
+    setJenisKelamin(initialData?.jenis_kelamin ?? "Perempuan");
+    setLatarBelakang(initialData?.latar_belakang ?? "");
+    setAtribut(initialData?.atribut ?? []);
+  }, [open, initialData, reset]);
 
-  const handleAddAttribute = (suggestedKey?: string) => {
-    const newAttr: PatientAttribute = {
-      id: `attr-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-      key: suggestedKey || "",
-      value: "",
-    };
-    setAtribut((prev) => [...prev, newAttr]);
-  };
-
-  const handleRemoveAttribute = (id: string) => {
-    setAtribut((prev) => prev.filter((a) => a.id !== id));
-  };
-
-  const handleAttributeChange = (id: string, field: "key" | "value", val: string) => {
-    setAtribut((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, [field]: val } : a))
-    );
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!nama.trim() || !umur.trim()) return;
-
-    // Filter out attributes with empty key and value
-    const cleanAtribut = atribut
-      .map((a) => ({ ...a, key: a.key.trim(), value: a.value.trim() }))
-      .filter((a) => a.key.length > 0 || a.value.length > 0);
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!form.validate()) return;
 
     onSubmit({
       nama: nama.trim(),
-      umur: Number(umur) || 0,
+      umur: Number(umur),
       jenis_kelamin: jenisKelamin,
       latar_belakang: latarBelakang.trim(),
-      atribut: cleanAtribut,
+      atribut: atribut.map((item) => ({ ...item, key: item.key.trim(), value: item.value.trim() })),
     });
-
     onOpenChange(false);
-  };
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -125,51 +78,60 @@ export function PasienFormDialog({
           <DialogTitle>{isEditing ? "Ubah Data Pasien" : "Tambah Pasien Baru"}</DialogTitle>
           <DialogDescription>
             {isEditing
-              ? "Perbarui informasi pasien dan kelola atribut dinamis sesuai kebutuhan."
-              : "Masukkan data pasien baru beserta atribut fleksibel (key-value dinamis)."}
+              ? "Perbarui informasi pasien dan kelola atribut sesuai kebutuhan."
+              : "Lengkapi data pasien dan tambahkan atribut bila diperlukan."}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 py-2">
-          {/* Main Core Fields */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5 sm:col-span-2">
-              <Label htmlFor="pasien-nama">
+        <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4 py-2">
+          <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field data-invalid={form.invalid("nama")} className="gap-1.5 sm:col-span-2">
+              <FieldLabel htmlFor="pasien-nama">
                 Nama Pasien <span className="text-destructive">*</span>
-              </Label>
+              </FieldLabel>
               <Input
+                {...form.props("nama")}
                 id="pasien-nama"
-                placeholder="Contoh: Siti Rahmawati"
+                placeholder="Contoh Siti Rahmawati"
                 value={nama}
-                onChange={(e) => setNama(e.target.value)}
+                onChange={(event) => setNama(event.target.value)}
                 required
                 autoFocus
               />
-            </div>
+              {form.error("nama")}
+            </Field>
 
-            <div className="grid gap-1.5">
-              <Label htmlFor="pasien-umur">
+            <Field data-invalid={form.invalid("umur")} className="gap-1.5">
+              <FieldLabel htmlFor="pasien-umur">
                 Umur (Tahun) <span className="text-destructive">*</span>
-              </Label>
+              </FieldLabel>
               <Input
+                {...form.props("umur")}
                 id="pasien-umur"
                 type="number"
                 min={0}
                 max={150}
-                placeholder="Contoh: 28"
+                step={1}
+                placeholder="Contoh 28"
                 value={umur}
-                onChange={(e) => setUmur(e.target.value)}
+                onChange={(event) => setUmur(event.target.value)}
                 required
               />
-            </div>
+              {form.error("umur")}
+            </Field>
 
-            <div className="grid gap-1.5">
-              <Label htmlFor="pasien-gender">Jenis Kelamin</Label>
+            <Field data-invalid={form.invalid("jenisKelamin")} className="gap-1.5">
+              <FieldLabel htmlFor="pasien-gender">
+                Jenis Kelamin <span className="text-destructive">*</span>
+              </FieldLabel>
               <Select
+                required
                 value={jenisKelamin}
-                onValueChange={(val) => setJenisKelamin(val as "Perempuan" | "Laki-laki")}
+                onValueChange={(value) => {
+                  if (value === "Perempuan" || value === "Laki-laki") setJenisKelamin(value);
+                }}
               >
-                <SelectTrigger id="pasien-gender" className="w-full">
+                <SelectTrigger {...form.props("jenisKelamin")} id="pasien-gender" className="w-full">
                   <SelectValue placeholder="Pilih Jenis Kelamin" />
                 </SelectTrigger>
                 <SelectContent>
@@ -179,110 +141,30 @@ export function PasienFormDialog({
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </div>
-          </div>
+              {form.error("jenisKelamin")}
+            </Field>
 
-          <div className="grid gap-1.5">
-            <Label htmlFor="pasien-latar-belakang">Latar Belakang / Catatan Klinis</Label>
-            <Textarea
-              id="pasien-latar-belakang"
-              rows={3}
-              placeholder="Tuliskan riwayat medis singkat, keluhan utama, atau catatan penting pasien..."
-              value={latarBelakang}
-              onChange={(e) => setLatarBelakang(e.target.value)}
-            />
-          </div>
+            <Field data-invalid={form.invalid("latarBelakang")} className="gap-1.5 sm:col-span-2">
+              <FieldLabel htmlFor="pasien-latar">Latar Belakang / Catatan Klinis</FieldLabel>
+              <Textarea
+                {...form.props("latarBelakang")}
+                id="pasien-latar"
+                placeholder="Tuliskan riwayat medis singkat atau catatan penting pasien..."
+                value={latarBelakang}
+                onChange={(event) => setLatarBelakang(event.target.value)}
+                rows={3}
+              />
+              {form.error("latarBelakang")}
+            </Field>
+          </FieldGroup>
 
-          {/* Dynamic Attributes Section */}
-          <div className="mt-2 flex flex-col gap-3 rounded-lg border border-border/80 bg-muted/20 p-4">
-            <div>
-              <Label className="text-sm font-semibold text-foreground">
-                Atribut Dinamis Pasien
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                Tambahkan parameter atau catatan khusus berupa key-value bebas.
-              </p>
-            </div>
+          <PatientAttributes form={form} attributes={atribut} onChange={setAtribut} />
 
-            {/* Quick Suggestion Chips */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                <Sparkles className="size-3" /> Saran cepat:
-              </span>
-              {QUICK_ATTRIBUTE_SUGGESTIONS.map((suggestion) => (
-                <Badge
-                  key={suggestion}
-                  variant="outline"
-                  className="cursor-pointer bg-background hover:bg-accent text-[11px] font-normal transition-colors"
-                  onClick={() => handleAddAttribute(suggestion)}
-                >
-                  + {suggestion}
-                </Badge>
-              ))}
-            </div>
-
-            {/* Attribute Key-Value Inputs */}
-            <div className="flex flex-col gap-2.5 pt-1">
-              {atribut.length === 0 ? (
-                <div className="rounded border border-dashed border-border/70 py-3 text-center text-xs text-muted-foreground">
-                  Belum ada atribut dinamis. Klik tombol di bawah untuk menambahkan.
-                </div>
-              ) : (
-                atribut.map((attr, index) => (
-                  <div
-                    key={attr.id}
-                    className="grid grid-cols-[1fr_1fr_auto] items-center gap-2"
-                  >
-                    <Input
-                      placeholder="Nama Atribut (e.g. Golongan Darah)"
-                      value={attr.key}
-                      onChange={(e) => handleAttributeChange(attr.id, "key", e.target.value)}
-                      className="h-8 text-xs"
-                    />
-                    <Input
-                      placeholder="Nilai (e.g. O+)"
-                      value={attr.value}
-                      onChange={(e) => handleAttributeChange(attr.id, "value", e.target.value)}
-                      className="h-8 text-xs"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="size-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      onClick={() => handleRemoveAttribute(attr.id)}
-                      title={`Hapus baris atribut ${index + 1}`}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </div>
-                ))
-              )}
-
-              {/* Full Width Rectangular Add Attribute Button below the list */}
-              <Button
-                type="button"
-                variant="outline"
-                className="mt-1.5 flex h-9 w-full items-center justify-center gap-2 rounded-md border border-dashed border-primary/40 bg-background text-xs font-semibold text-foreground shadow-2xs transition-all hover:border-primary hover:bg-primary/5 hover:text-primary active:scale-[0.99]"
-                onClick={() => handleAddAttribute()}
-              >
-                <Plus className="size-4 text-primary" />
-                <span>Tambah Atribut</span>
-              </Button>
-            </div>
-          </div>
-
-          <DialogFooter className="mt-4 gap-2 sm:gap-0">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Batal
             </Button>
-            <Button type="submit" disabled={!nama.trim() || !umur.trim()}>
-              {isEditing ? "Simpan Perubahan" : "Tambah Pasien"}
-            </Button>
+            <Button type="submit">{isEditing ? "Simpan Perubahan" : "Tambah Pasien"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

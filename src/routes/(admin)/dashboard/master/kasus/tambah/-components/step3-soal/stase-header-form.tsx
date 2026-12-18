@@ -1,8 +1,8 @@
 import { Clock, Mail, Tag } from "lucide-react";
 
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { StaseHeaderData } from "../../../-components/data";
+import { StaseInput } from "./stase-validation";
 
 interface StaseHeaderFormProps {
   header: StaseHeaderData;
@@ -40,7 +40,8 @@ export function StaseHeaderForm({
           <Label htmlFor={`stase-${staseNumber}-nama`} className="text-xs font-medium">
             Nama Stase Ujian <span className="text-destructive">*</span>
           </Label>
-          <Input
+          <StaseInput
+            field={`${staseNumber}-nama`}
             id={`stase-${staseNumber}-nama`}
             value={header.nama_stase}
             onChange={(e) => handleFieldChange("nama_stase", e.target.value)}
@@ -54,7 +55,8 @@ export function StaseHeaderForm({
           <Label htmlFor={`stase-${staseNumber}-amplop`} className="text-xs font-medium flex items-center gap-1">
             <Mail className="size-3 text-muted-foreground" /> Kode Amplop <span className="text-destructive">*</span>
           </Label>
-          <Input
+          <StaseInput
+            field={`${staseNumber}-kode`}
             id={`stase-${staseNumber}-amplop`}
             value={header.kode_amplop}
             onChange={(e) => handleFieldChange("kode_amplop", e.target.value)}
@@ -68,13 +70,14 @@ export function StaseHeaderForm({
           <Label htmlFor={`stase-${staseNumber}-durasi`} className="text-xs font-medium flex items-center gap-1">
             <Clock className="size-3 text-muted-foreground" /> Durasi (Menit) <span className="text-destructive">*</span>
           </Label>
-          <Input
+          <StaseInput
+            field={`${staseNumber}-durasi`}
             id={`stase-${staseNumber}-durasi`}
             type="number"
             min={1}
             max={120}
-            value={header.durasi_menit}
-            onChange={(e) => handleFieldChange("durasi_menit", Number(e.target.value) || 1)}
+            value={Number.isFinite(header.durasi_menit) ? header.durasi_menit : ""}
+            onChange={(e) => handleFieldChange("durasi_menit", e.target.valueAsNumber)}
             className="h-8 text-xs font-medium"
           />
         </div>

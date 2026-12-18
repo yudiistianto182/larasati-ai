@@ -9,15 +9,18 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Field, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { requiredText, useFieldValidation } from "@/hooks/use-field-validation";
 import { cn } from "@/lib/utils";
 import { buildStorageUrl } from "@/lib/api/api-helper";
 import type {
   InterpretasiImageItem,
   InterpretasiOption,
 } from "../../../-components/data";
+import { StaseInput, useStaseValidation } from "./stase-validation";
 
 interface Stase4InterpretasiProps {
   images: Array<string | InterpretasiImageItem>;
@@ -53,9 +56,17 @@ export function Stase4Interpretasi({
   const [imageNameInput, setImageNameInput] = React.useState("");
   const [imageDescInput, setImageDescInput] = React.useState("");
 
+  const form = useStaseValidation();
+  const [uploadError, setUploadError] = React.useState("");
+  const url = imageUrlInput.trim();
+  const urlForm = useFieldValidation({
+    url: requiredText(url, "URL gambar") ??
+      (/^https?:\/\//i.test(url) && URL.canParse(url) ? undefined : "Masukkan URL gambar dengan http:// atau https://."),
+  });
+
   const handleAddImageUrl = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!imageUrlInput.trim()) return;
+    if (!urlForm.validate()) return;
 
     const newItem: InterpretasiImageItem = {
       id: `img-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -65,6 +76,7 @@ export function Stase4Interpretasi({
     };
 
     onImagesChange([...normalizedImages, newItem]);
+    urlForm.reset();
     setImageUrlInput("");
     setImageNameInput("");
     setImageDescInput("");
@@ -75,6 +87,12 @@ export function Stase4Interpretasi({
     if (!files || files.length === 0) return;
 
     const fileList = Array.from(files);
+    e.target.value = "";
+    if (fileList.some((file) => !["image/png", "image/jpeg"].includes(file.type) || !file.size)) {
+      setUploadError("Pilih foto PNG atau JPG yang tidak kosong.");
+      return;
+    }
+    setUploadError("");
     let loadedCount = 0;
     const newItems: InterpretasiImageItem[] = [];
 
@@ -97,10 +115,9 @@ export function Stase4Interpretasi({
           onImagesChange([...normalizedImages, ...newItems]);
         }
       };
+      reader.onerror = () => setUploadError("Foto tidak dapat dibaca. Pilih ulang berkas.");
       reader.readAsDataURL(file);
     });
-
-    e.target.value = "";
   };
 
   const handleUpdateImage = (
@@ -254,21 +271,27 @@ export function Stase4Interpretasi({
         {/* Upload Dropzone & Add via URL */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
           {/* File Upload Dropzone */}
-          <label className="sm:col-span-1 flex min-h-[90px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border/80 bg-muted/10 hover:border-emerald-500/60 hover:bg-emerald-500/5 transition-all text-center p-3">
-            <Upload className="size-5 text-emerald-600 dark:text-emerald-400" />
-            <span className="text-xs font-bold text-foreground">Upload Foto Baru</span>
-            <span className="text-[10px] text-muted-foreground">PNG/JPG (Bisa multi-file)</span>
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-          </label>
+          <Field data-invalid={Boolean(uploadError)} className="gap-1">
+            <label className="flex flex-1 has-focus-visible:ring-2 has-focus-visible:ring-ring min-h-[90px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border/80 bg-muted/10 hover:border-emerald-500/60 hover:bg-emerald-500/5 transition-all text-center p-3">
+              <Upload className="size-5 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-xs font-bold text-foreground">Upload Foto Baru</span>
+              <span className="text-[10px] text-muted-foreground">PNG/JPG (Bisa multi-file)</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg"
+                aria-invalid={Boolean(uploadError)}
+                aria-describedby={uploadError ? "foto-error" : undefined}
+                multiple
+                onChange={handleFileUpload}
+                className="sr-only"
+              />
+            </label>
+            {uploadError && <FieldError id="foto-error" className="text-xs">{uploadError}</FieldError>}
+          </Field>
 
           {/* Add via URL Form */}
           <form
+            noValidate
             onSubmit={handleAddImageUrl}
             className="sm:col-span-2 flex flex-col justify-between gap-2 rounded-xl border border-border/70 bg-muted/10 p-3"
           >
@@ -276,12 +299,19 @@ export function Stase4Interpretasi({
               Atau Tambah Foto via URL Eksternal:
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <Input
-                placeholder="URL Gambar (https://...)"
-                value={imageUrlInput}
-                onChange={(e) => setImageUrlInput(e.target.value)}
-                className="h-7 text-xs"
-              />
+              <Field data-invalid={urlForm.invalid("url")} className="min-w-0 gap-1">
+                <Input
+                  {...urlForm.props("url")}
+                  aria-label="URL gambar"
+                  placeholder="URL gambar (https://...)"
+                  type="url"
+                  required
+                  value={imageUrlInput}
+                  onChange={(e) => setImageUrlInput(e.target.value)}
+                  className="h-7 text-xs"
+                />
+                {urlForm.error("url", "text-xs")}
+              </Field>
               <Input
                 placeholder="Nama Foto (opsional)"
                 value={imageNameInput}
@@ -300,7 +330,6 @@ export function Stase4Interpretasi({
                 type="submit"
                 size="xs"
                 variant="outline"
-                disabled={!imageUrlInput.trim()}
                 className="h-7 text-xs gap-1 shrink-0"
               >
                 <Plus className="size-3" /> Tambah
@@ -347,7 +376,7 @@ export function Stase4Interpretasi({
                 <div
                   key={option.id}
                   className={cn(
-                    "flex items-center gap-2.5 rounded-xl border p-2.5 transition-all shadow-2xs",
+                    "flex items-start gap-2.5 rounded-xl border p-2.5 transition-all shadow-2xs",
                     isCorrect
                       ? "border-emerald-500/50 bg-emerald-500/10 ring-1 ring-emerald-500/30"
                       : "border-border/80 bg-card hover:bg-muted/30",
@@ -356,6 +385,9 @@ export function Stase4Interpretasi({
                   {/* Select as Correct Radio Button */}
                   <button
                     type="button"
+                    {...form.props("4-kunci")}
+                    aria-pressed={isCorrect}
+                    aria-label={`Jadikan opsi ${letter} kunci jawaban`}
                     onClick={() => handleSetCorrectAnswer(option.id)}
                     className={cn(
                       "flex size-7 items-center justify-center rounded-lg border font-bold text-xs shrink-0 transition-all cursor-pointer shadow-xs",
@@ -369,8 +401,10 @@ export function Stase4Interpretasi({
                   </button>
 
                   {/* Option Label Input */}
-                  <div className="flex-1">
-                    <Input
+                  <div className="min-w-0 flex-1">
+                    <StaseInput
+                      field={`4-opsi-${option.id}`}
+                      aria-label="Teks opsi"
                       placeholder={`Teks opsi ${letter} (misal: IVA Positif - Lesi Acetowhite SSK)...`}
                       value={option.label}
                       onChange={(e) => handleOptionChange(option.id, "label", e.target.value)}
@@ -382,15 +416,18 @@ export function Stase4Interpretasi({
                   </div>
 
                   {/* Score Input (Active for Correct Option) */}
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <Label className="text-[11px] text-muted-foreground">Skor:</Label>
-                    <Input
+                  <div className="flex w-20 shrink-0 items-start gap-1.5 sm:w-28">
+                    <Label className="hidden pt-2 text-[11px] text-muted-foreground sm:block">Skor</Label>
+                    <StaseInput
+                      field={`4-skor-${option.id}`}
+                      aria-label="Skor"
                       type="number"
-                      min={0}
+                      disabled={!isCorrect}
+                      min={isCorrect ? 1 : 0}
                       max={100}
-                      value={option.skor}
+                      value={Number.isFinite(option.skor) ? option.skor : ""}
                       onChange={(e) =>
-                        handleOptionChange(option.id, "skor", Number(e.target.value) || 0)
+                        handleOptionChange(option.id, "skor", e.target.valueAsNumber)
                       }
                       className="h-8 w-16 text-xs text-center font-bold"
                     />
@@ -410,6 +447,7 @@ export function Stase4Interpretasi({
                 </div>
               );
             })}
+            {form.error("4-kunci", "text-xs")}
           </div>
         )}
       </div>

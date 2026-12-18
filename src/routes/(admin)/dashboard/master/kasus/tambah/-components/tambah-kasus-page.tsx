@@ -5,6 +5,8 @@ import { ArrowLeft, ArrowRight, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { requiredText, useFieldValidation } from "@/hooks/use-field-validation";
+import { attributeIssues } from "@/routes/(admin)/dashboard/-components/patient-attributes";
 import { useKasusStore } from "@/stores/kasus-store";
 import { triggerErrorAlert } from "@/stores/error-alert-store";
 import {
@@ -21,6 +23,7 @@ import {
 import { Step1InformasiDasar } from "./step1-informasi-dasar";
 import { Step2PilihPasien } from "./step2-pilih-pasien";
 import { Step3FormSoal } from "./step3-form-soal";
+import { type StaseNumber, StaseValidation, staseIssues } from "./step3-soal/stase-validation";
 import { Step4PerekamNilai } from "./step4-perekam-nilai";
 import { WizardStepIndicator } from "./wizard-step-indicator";
 
@@ -44,16 +47,18 @@ export function TambahKasusPage({ editKasusId }: TambahKasusPageProps) {
   const [nama, setNama] = React.useState("");
   const [deskripsi, setDeskripsi] = React.useState("");
   const [teksPerkenalan, setTeksPerkenalan] = React.useState("");
-  const [atribut, setAtribut] = React.useState<KasusAttribute[]>([
-    { id: `k-attr-${Date.now()}-1`, key: "Diagnosis Utama", value: "" },
-    { id: `k-attr-${Date.now()}-2`, key: "Tingkat Kegawatan", value: "" },
-  ]);
+  const [atribut, setAtribut] = React.useState<KasusAttribute[]>([]);
 
   // Step 2: Patient selection
   const [selectedPasienIds, setSelectedPasienIds] = React.useState<string[]>([]);
 
   // Step 3: Complete 5-Station Examination Data
   const [staseData, setStaseData] = React.useState<StaseSoalData>(createDefaultStaseSoalData());
+
+  const [activeStase, setActiveStase] = React.useState<StaseNumber>(1);
+  const infoForm = useFieldValidation({ nama: requiredText(nama, "Nama kasus"), ...attributeIssues(atribut) });
+  const { issues, firstInvalid } = staseIssues(staseData);
+  const staseForm = useFieldValidation(issues);
 
   // Step 4: Score recorder option
   const [hasPerekamNilai, setHasPerekamNilai] = React.useState<boolean>(true);
@@ -113,15 +118,21 @@ export function TambahKasusPage({ editKasusId }: TambahKasusPageProps) {
     };
   }, [editKasusId, getKasusDetail]);
 
-  // Validation per step
-  const canProceedStep1 = nama.trim().length > 0;
-  const canProceedStep3 = true;
+  const validateBefore = (target: number) => {
+    if (target > 1 && !infoForm.validate()) {
+      setCurrentStep(1);
+      return false;
+    }
+    if (target > 3 && !staseForm.validate()) {
+      setCurrentStep(3);
+      if (firstInvalid) setActiveStase(firstInvalid);
+      return false;
+    }
+    return true;
+  };
 
   const handleNext = () => {
-    if (currentStep === 1 && !canProceedStep1) return;
-    if (currentStep === 3 && !canProceedStep3) return;
-
-    if (currentStep < 4) {
+    if (currentStep < 4 && validateBefore(currentStep + 1)) {
       const nextStep = currentStep + 1;
       setCurrentStep(nextStep);
       setMaxStepReached((prev) => Math.max(prev, nextStep));
@@ -135,17 +146,14 @@ export function TambahKasusPage({ editKasusId }: TambahKasusPageProps) {
   };
 
   const handleStepClick = (stepId: number) => {
-    if (stepId <= maxStepReached) {
+    if (!isSaving && stepId <= maxStepReached && (stepId <= currentStep || validateBefore(stepId))) {
       setCurrentStep(stepId);
     }
   };
 
   const handleSaveKasus = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nama.trim()) {
-      setCurrentStep(1);
-      return;
-    }
+    if (isSaving || !validateBefore(4)) return;
 
     // Clean attributes
     const cleanAtribut = atribut
@@ -432,6 +440,7 @@ export function TambahKasusPage({ editKasusId }: TambahKasusPageProps) {
             <>
               {currentStep === 1 && (
                 <Step1InformasiDasar
+                  form={infoForm}
                   nama={nama}
                   onNamaChange={setNama}
                   deskripsi={deskripsi}
@@ -451,10 +460,14 @@ export function TambahKasusPage({ editKasusId }: TambahKasusPageProps) {
               )}
 
               {currentStep === 3 && (
-                <Step3FormSoal
-                  staseData={staseData}
-                  onStaseDataChange={setStaseData}
-                />
+                <StaseValidation.Provider value={staseForm}>
+                  <Step3FormSoal
+                    activeStase={activeStase}
+                    setActiveStase={setActiveStase}
+                    staseData={staseData}
+                    onStaseDataChange={setStaseData}
+                  />
+                </StaseValidation.Provider>
               )}
 
               {currentStep === 4 && (
@@ -488,10 +501,7 @@ export function TambahKasusPage({ editKasusId }: TambahKasusPageProps) {
                       type="button"
                       size="sm"
                       onClick={handleNext}
-                      disabled={
-                        (currentStep === 1 && !canProceedStep1) ||
-                        (currentStep === 3 && !canProceedStep3)
-                      }
+                      disabled={isSaving}
                       className="h-8 gap-1.5 text-xs font-semibold"
                     >
                       <span>Lanjut ke Step {currentStep + 1}</span>
@@ -502,7 +512,7 @@ export function TambahKasusPage({ editKasusId }: TambahKasusPageProps) {
                       type="button"
                       size="sm"
                       onClick={handleSaveKasus}
-                      disabled={!nama.trim() || isSaving}
+                      disabled={isSaving}
                       className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-all disabled:opacity-60"
                     >
                       {isSaving ? (

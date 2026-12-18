@@ -1,4 +1,3 @@
-import * as React from "react";
 import { ArrowLeft, ArrowRight, Award, Layers } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +6,7 @@ import type { StaseSoalData } from "../../-components/data";
 
 import { StaseHeaderForm } from "./step3-soal/stase-header-form";
 import { StaseNavigator } from "./step3-soal/stase-navigator";
+import type { StaseNumber } from "./step3-soal/stase-validation";
 import { Stase1AnamnesisAi } from "./step3-soal/stase1-anamnesis-ai";
 import { Stase2FaktorRisiko } from "./step3-soal/stase2-faktor-risiko";
 import { Stase3ProsedurIva } from "./step3-soal/stase3-prosedur-iva";
@@ -14,16 +14,18 @@ import { Stase4Interpretasi } from "./step3-soal/stase4-interpretasi";
 import { Stase5AsuhanKebidanan } from "./step3-soal/stase5-asuhan-kebidanan";
 
 interface Step3FormSoalProps {
+  activeStase: StaseNumber;
+  setActiveStase: (stase: StaseNumber) => void;
   staseData: StaseSoalData;
   onStaseDataChange: (data: StaseSoalData) => void;
 }
 
 export function Step3FormSoal({
+  activeStase,
+  setActiveStase,
   staseData,
   onStaseDataChange,
 }: Step3FormSoalProps) {
-  const [activeStase, setActiveStase] = React.useState<1 | 2 | 3 | 4 | 5>(1);
-
   // Total accumulated score calculation across all 5 stases
   const totalScoreStase1 = staseData.stase1.triggers.reduce((acc, t) => acc + (Number(t.skor) || 0), 0);
   const totalScoreStase2 = staseData.stase2.faktor_risiko.reduce((acc, f) => acc + (Number(f.skor) || 0), 0);
@@ -34,13 +36,13 @@ export function Step3FormSoal({
 
   const handlePrevStase = () => {
     if (activeStase > 1) {
-      setActiveStase((prev) => (prev - 1) as 1 | 2 | 3 | 4 | 5);
+      setActiveStase((activeStase - 1) as StaseNumber);
     }
   };
 
   const handleNextStase = () => {
     if (activeStase < 5) {
-      setActiveStase((prev) => (prev + 1) as 1 | 2 | 3 | 4 | 5);
+      setActiveStase((activeStase + 1) as StaseNumber);
     }
   };
 
@@ -194,7 +196,7 @@ export function Step3FormSoal({
         </Button>
 
         <span className="text-[11px] font-semibold text-muted-foreground">
-          Stase {activeStase} dari 5 Selesai Dikonfigurasi
+          Stase {activeStase} dari 5
         </span>
 
         <Button

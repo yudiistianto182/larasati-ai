@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/select";
 import { dataTableFeatures } from "@/lib/data-table-features";
 
-import { type Pasien } from "./data";
+import { type Pasien, readPatientDates } from "./data";
 import { getPasienColumns } from "./pasien-columns";
 import { PasienDeleteDialog } from "./pasien-delete-dialog";
 import { PasienDetailDialog } from "./pasien-detail-dialog";
@@ -66,17 +66,15 @@ export function PasienComponent() {
 
           return {
             id: `PSN-${p.patient_id}`,
-            nama: p.patient_name || "Pasien",
-            tanggal_lahir: p.patient_birthdate ? p.patient_birthdate.split("T")[0] : "1990-01-01",
-            umur: p.patient_age ?? calculateAge(p.patient_birthdate),
+            nama: p.patient_name || "",
+            ...readPatientDates(p),
             jenis_kelamin: p.patient_gender === "Laki-laki" || p.patient_gender === "L" ? "Laki-laki" : "Perempuan",
-            latar_belakang: p.patient_desc || "-",
+            latar_belakang: p.patient_desc || "",
             atribut: rawAttrs.map((a: any, idx: number) => ({
               id: String(a.patientattribute_id || a.id || `attr-${p.patient_id}-${idx}`),
-              key: a.patientattribute_name || a.key || a.attribute_name || a.name || "Atribut",
-              value: String(a.patientattribute_value ?? a.value ?? a.attribute_value ?? "-"),
+              key: a.patientattribute_name || a.key || a.attribute_name || a.name || "",
+              value: String(a.patientattribute_value ?? a.value ?? a.attribute_value ?? ""),
             })),
-            created_at: p.created_at ? p.created_at.split("T")[0] : "2026-08-10",
           };
         })
       );
@@ -156,52 +154,23 @@ export function PasienComponent() {
 
   const searchQuery = (table.getColumn("nama")?.getFilterValue() as string | undefined) ?? "";
 
-  // Handle Add Pasien
-  const handleAddPasien = async (formData: Omit<Pasien, "id" | "created_at">) => {
-    try {
-      await patientService.create({
-        patient_name: formData.nama,
-        patient_birthdate: formData.tanggal_lahir,
-        patient_gender: formData.jenis_kelamin,
-        attribute: formData.atribut.map((a) => ({
-          patientattribute_name: a.key,
-          patientattribute_value: a.value,
-        })),
-      });
-      await fetchPatients();
-    } catch (err) {
-      console.error("[Pasien] Gagal menambahkan pasien:", err);
+  const savePatient = async (data: Omit<Pasien, "id" | "created_at">) => {
+    const payload = {
+      patient_name: data.nama,
+      patient_birthdate: data.tanggal_lahir,
+      patient_gender: data.jenis_kelamin,
+      attribute: data.atribut.map(({ key, value }) => ({
+        patientattribute_name: key,
+        patientattribute_value: value,
+      })),
+    };
+    if (editingPasien) {
+      await patientService.update(editingPasien.id.replace("PSN-", ""), payload);
+      if (viewingPasien?.id === editingPasien.id) setViewingPasien({ ...viewingPasien, ...data });
+    } else {
+      await patientService.create(payload);
     }
-  };
-
-  // Handle Edit Pasien
-  const handleEditPasien = async (formData: Omit<Pasien, "id" | "created_at">) => {
-    if (!editingPasien) return;
-    const patientId = editingPasien.id.replace("PSN-", "");
-
-    try {
-      await patientService.update(patientId, {
-        patient_name: formData.nama,
-        patient_birthdate: formData.tanggal_lahir,
-        patient_gender: formData.jenis_kelamin,
-        attribute: formData.atribut.map((a) => ({
-          patientattribute_name: a.key,
-          patientattribute_value: a.value,
-        })),
-      });
-      await fetchPatients();
-    } catch (err) {
-      console.error("[Pasien] Gagal mengupdate pasien:", err);
-    }
-
-    if (viewingPasien && viewingPasien.id === editingPasien.id) {
-      setViewingPasien({
-        ...viewingPasien,
-        ...formData,
-      });
-    }
-
-    setEditingPasien(null);
+    await fetchPatients();
   };
 
   // Handle Delete Pasien
@@ -396,13 +365,7 @@ export function PasienComponent() {
           }
         }}
         initialData={editingPasien}
-        onSubmit={(data) => {
-          if (editingPasien) {
-            handleEditPasien(data);
-          } else {
-            handleAddPasien(data);
-          }
-        }}
+        onSubmit={savePatient}
       />
 
       {/* View Detail Modal Dialog */}

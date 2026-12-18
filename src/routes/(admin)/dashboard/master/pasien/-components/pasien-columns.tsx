@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { DataTableFeatures } from "@/lib/data-table-features";
-import { calculateAge, type Pasien } from "./data";
+import type { Pasien } from "./data";
 
 export const getPasienColumns = (
   onEdit: (pasien: Pasien) => void,
@@ -72,10 +72,9 @@ export const getPasienColumns = (
     header: "Umur",
     cell: ({ row }) => {
       const pasien = row.original;
-      const age = pasien.tanggal_lahir ? calculateAge(pasien.tanggal_lahir) : (pasien.umur ?? 0);
       return (
         <div className="flex flex-col">
-          <span className="font-medium text-foreground">{age} th</span>
+          <span className="font-medium text-foreground">{pasien.umur == null ? "—" : `${pasien.umur} th`}</span>
           {pasien.tanggal_lahir && (
             <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-mono">
               <Calendar className="size-2.5" />
