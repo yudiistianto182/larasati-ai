@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { requiredText, useFieldValidation } from "@/hooks/use-field-validation";
 import { cn } from "@/lib/utils";
 import { useSpeechRecognition } from "./use-speech-recognition";
 
@@ -44,6 +45,7 @@ export function VoiceInputCountdown({
 }: VoiceInputCountdownProps) {
   const isWayang = theme === "wayang";
   const [inputText, setInputText] = React.useState("");
+  const messageForm = useFieldValidation({ message: requiredText(inputText, "Pesan") });
   const [countdownSeconds, setCountdownSeconds] = React.useState<number | null>(null);
   const [isEditingMode, setIsEditingMode] = React.useState(false);
   const [manualTypingOpen, setManualTypingOpen] = React.useState(false);
@@ -144,8 +146,10 @@ export function VoiceInputCountdown({
   };
 
   const handleManualSend = () => {
+    if (disabled || !messageForm.validate()) return;
     const textToSend = inputTextRef.current.trim() || inputText.trim();
     if (textToSend) {
+      messageForm.reset();
       setCountdownSeconds(null);
       onSendMessageRef.current(textToSend);
       setInputText("");
@@ -172,6 +176,7 @@ export function VoiceInputCountdown({
   };
 
   const handleToggleMic = () => {
+    messageForm.reset();
     if (isListening) {
       stopListening();
     } else {
@@ -423,6 +428,9 @@ export function VoiceInputCountdown({
             >
               <Textarea
                 ref={textareaRef}
+                {...messageForm.props("message")}
+                aria-label="Pesan bidan"
+                required
                 value={inputText}
                 onChange={handleInputChange}
                 onKeyDown={handleKeyDown}
@@ -456,7 +464,7 @@ export function VoiceInputCountdown({
                   type="button"
                   size="sm"
                   onClick={handleManualSend}
-                  disabled={!inputText.trim()}
+                  disabled={disabled}
                   className={cn(
                     "h-7 gap-1 px-3 text-xs font-semibold shadow-xs",
                     isWayang
@@ -470,6 +478,7 @@ export function VoiceInputCountdown({
               </div>
             </div>
           </div>
+          {messageForm.error("message", isWayang ? "text-xs text-red-200" : "text-xs")}
         </div>
       )}
 
@@ -512,7 +521,10 @@ export function VoiceInputCountdown({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setManualTypingOpen(true)}
+            onClick={() => {
+              messageForm.reset();
+              setManualTypingOpen(true);
+            }}
             className={cn(
               "h-8 gap-1 text-xs rounded-xl",
               isWayang

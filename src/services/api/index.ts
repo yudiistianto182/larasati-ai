@@ -1,5 +1,4 @@
 export * from "./auth-service";
-export * from "./config-service";
 export * from "./periode-service";
 export * from "./patient-service";
 export * from "./case-service";

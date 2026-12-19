@@ -1,9 +1,5 @@
 import * as React from "react";
-import {
-  isSimliConfigured,
-  getSimliApiKey,
-  SIMLI_FACE_ID,
-} from "@/lib/simli-config";
+import { createProductSimliSession } from "@/server/product/ai.functions";
 
 export type SimliConnectionStatus =
   | "idle"
@@ -160,17 +156,6 @@ export function useSimliAvatar(options: UseSimliAvatarOptions = {}) {
 
       isDesiredConnectedRef.current = true;
 
-      // 1. Cek konfigurasi API Key & Face ID
-      if (!isSimliConfigured()) {
-        console.log(
-          "%c[Simli Avatar] 🟠 SIMLI_API_KEY / SIMLI_FACE_ID belum diatur. Menggunakan avatar foto (Fallback Mode).",
-          "background: #c2410c; color: #ffffff; font-weight: bold; padding: 4px 8px; border-radius: 4px;",
-        );
-        setStatus("fallback");
-        onFallback?.("Kunci API atau Avatar ID belum diisi.");
-        return false;
-      }
-
       try {
         isConnectingRef.current = true;
         setStatus("connecting");
@@ -182,36 +167,9 @@ export function useSimliAvatar(options: UseSimliAvatarOptions = {}) {
           throw new Error("Elemen video/audio belum siap di DOM.");
         }
 
-        // 3. Dynamic Import simli-client
-        const simliModule = await import("simli-client/dist/client.js" as string);
-        const SimliClient = simliModule.SimliClient || simliModule.default?.SimliClient || simliModule.default;
-        const generateSimliSessionToken =
-          simliModule.generateSimliSessionToken || simliModule.default?.generateSimliSessionToken;
-
-        if (!SimliClient || !generateSimliSessionToken) {
-          throw new Error("Gagal memuat modul SimliClient.");
-        }
-
-        // Cek jika pengguna sudah berpindah stase saat dynamic import
-        if (!isDesiredConnectedRef.current) {
-          isConnectingRef.current = false;
-          setStatus("idle");
-          return false;
-        }
-
-        console.log("[Simli Avatar] 🟡 Meminta session token ke Simli API...", {
-          faceId: SIMLI_FACE_ID.trim(),
-        });
-
-        const sessionResponse = await generateSimliSessionToken({
-          apiKey: getSimliApiKey(),
-          config: {
-            faceId: SIMLI_FACE_ID.trim(),
-            handleSilence: true,
-            maxSessionLength: 600,
-            maxIdleTime: 300,
-          },
-        });
+        const { SimliClient } = await import("simli-client");
+        if (!isDesiredConnectedRef.current) return false;
+        const sessionToken = await createProductSimliSession();
 
         // Cek lagi jika pengguna sudah berpindah stase saat request token
         if (!isDesiredConnectedRef.current) {
@@ -220,7 +178,6 @@ export function useSimliAvatar(options: UseSimliAvatarOptions = {}) {
           return false;
         }
 
-        const sessionToken = sessionResponse?.session_token;
         if (!sessionToken) {
           throw new Error("Gagal memperoleh session token dari server Simli.");
         }
