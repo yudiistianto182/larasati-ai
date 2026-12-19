@@ -28,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useFieldValidation } from "@/hooks/use-field-validation";
 import { cn } from "@/lib/utils";
 import { type KelompokLomba, useContestStore } from "@/stores/contest-store";
 
@@ -53,17 +54,24 @@ export function MahasiswaPickerModal({
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filterMode, setFilterMode] = React.useState<"all" | "unassigned" | "selected">("all");
 
+  const { reset, validate, error, props } = useFieldValidation({
+    selection: selectedIds.length ? undefined : "Pilih minimal satu mahasiswa.",
+  });
+
   // Sync state on open & fetch if empty
   React.useEffect(() => {
     if (open) {
-      setSelectedIds(initialSelectedIds);
+      reset();
+      const available = new Set(mahasiswaList.map((item) => item.id));
+      setSelectedIds(initialSelectedIds.filter((id) => available.has(id)));
       setSearchQuery("");
       setFilterMode("all");
-      if (mahasiswaList.length === 0) {
-        fetchUsers();
-      }
     }
-  }, [open, initialSelectedIds, mahasiswaList.length, fetchUsers]);
+  }, [open, reset, initialSelectedIds, mahasiswaList]);
+
+  React.useEffect(() => {
+    if (open && !mahasiswaList.length) fetchUsers();
+  }, [open, mahasiswaList.length, fetchUsers]);
 
   const activeKelompok = kelompokList.find((k) => k.id === activeKelompokId);
 
@@ -115,7 +123,10 @@ export function MahasiswaPickerModal({
     });
   }, [mahasiswaList, searchQuery, filterMode, selectedIds, studentAssignmentMap, activeKelompokId]);
 
+  const choiceProps = props("selection");
+
   const handleSave = () => {
+    if (!validate()) return;
     onConfirm(selectedIds);
     onOpenChange(false);
   };
@@ -170,7 +181,7 @@ export function MahasiswaPickerModal({
               </InputGroupAddon>
               <InputGroupInput
                 className="h-8 text-xs"
-                placeholder="Cari nama atau NIM mahasiswa..."
+                placeholder="Cari nama atau username mahasiswa..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -223,8 +234,20 @@ export function MahasiswaPickerModal({
         </div>
 
         {/* Student Cards in 3-4 Column Grid */}
-        <div className="flex-1 overflow-y-auto p-5">
-          {filteredStudents.length === 0 ? (
+        <div
+          role="group"
+          aria-busy={isLoadingUsers}
+          aria-label="Pilihan mahasiswa"
+          aria-describedby={choiceProps["aria-describedby"]}
+          aria-invalid={choiceProps["aria-invalid"]}
+          tabIndex={-1}
+          className="flex-1 overflow-y-auto p-5"
+        >
+          {isLoadingUsers ? (
+            <p role="status" className="py-8 text-center text-muted-foreground text-xs">
+              Memuat mahasiswa…
+            </p>
+          ) : filteredStudents.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center text-xs text-muted-foreground">
               <User className="size-8 text-muted-foreground/40 mb-2" />
               <span className="font-semibold text-foreground">Mahasiswa tidak ditemukan</span>
@@ -240,10 +263,13 @@ export function MahasiswaPickerModal({
                 const isAssignedToOther = assigned && assigned.kelompokId !== activeKelompokId;
 
                 return (
-                  <div
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
                     key={mhs.id}
                     onClick={() => toggleStudent(mhs.id)}
                     className={cn(
+                      "text-left",
                       "group relative flex flex-col justify-between rounded-xl border p-3 transition-all cursor-pointer select-none shadow-2xs",
                       isSelected
                         ? "border-primary bg-primary/5 ring-2 ring-primary/20"
@@ -252,17 +278,17 @@ export function MahasiswaPickerModal({
                     )}
                   >
                     {/* Header: Name, NIM & Selection Checkbox */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-col">
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="flex flex-col">
                         <span className="font-bold text-xs text-foreground group-hover:text-primary transition-colors leading-tight">
                           {mhs.nama}
                         </span>
                         <span className="font-mono text-[11px] text-muted-foreground mt-0.5">
-                          NIM: {mhs.nim}
+                          Username: {mhs.nim}
                         </span>
-                      </div>
+                      </span>
 
-                      <div
+                      <span
                         className={cn(
                           "flex size-4.5 shrink-0 items-center justify-center rounded-md border transition-all mt-0.5",
                           isSelected
@@ -271,24 +297,26 @@ export function MahasiswaPickerModal({
                         )}
                       >
                         {isSelected && <Check className="size-3 stroke-[3]" />}
-                      </div>
-                    </div>
+                      </span>
+                    </span>
 
                     {/* Footer: Group Assignment Tag if in another group */}
                     {isAssignedToOther && (
-                      <div className="mt-2 pt-1.5 border-t border-border/40 flex items-center justify-between text-[10px]">
+                      <span className="mt-2 pt-1.5 border-t border-border/40 flex items-center justify-between text-[10px]">
                         <span className="text-amber-700 dark:text-amber-300 font-medium">
                           Di: {assigned.kelompokName}
                         </span>
                         <span className="text-muted-foreground italic">Pindah ke sini?</span>
-                      </div>
+                      </span>
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
           )}
         </div>
+
+        {error("selection", "px-5 pb-3 text-xs")}
 
         {/* Footer Actions */}
         <DialogFooter className="m-0 flex flex-row items-center justify-between border-t bg-card px-5 py-4 shrink-0">

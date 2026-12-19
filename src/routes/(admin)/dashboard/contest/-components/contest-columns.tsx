@@ -40,8 +40,14 @@ function formatPrettyDate(dateString?: string) {
 
 function deriveStatus(c: DataContestItem): "Akan Datang" | "Sedang Berlangsung" | "Selesai" {
   const now = new Date();
-  const start = new Date(c.contest_datestart);
-  const end = new Date(c.contest_dateend);
+  const parse = (d?: string) => {
+    if (!d) return new Date();
+    const clean = d.includes("T") ? d : d.replace(" ", "T");
+    return new Date(clean);
+  };
+  const start = parse(c.contest_datestart);
+  const end = parse(c.contest_dateend);
+  if (isNaN(start.getTime()) || isNaN(end.getTime())) return "Sedang Berlangsung";
   if (now < start) return "Akan Datang";
   if (now > end) return "Selesai";
   return "Sedang Berlangsung";
@@ -147,6 +153,8 @@ export function getContestColumns(
       header: () => <div className="text-right">Aksi</div>,
       cell: ({ row }) => {
         const contest = row.original;
+        const status = deriveStatus(contest);
+        const isOngoing = status === "Sedang Berlangsung";
 
         return (
           <div className="flex justify-end">
@@ -183,7 +191,7 @@ export function getContestColumns(
                     className="gap-2 cursor-pointer text-amber-600 dark:text-amber-400 font-semibold"
                     render={
                       <Link
-                        to="/liveview"
+                        to="/admin/liveview"
                         target="_blank"
                         rel="noreferrer"
                         className="flex items-center w-full"
@@ -198,7 +206,7 @@ export function getContestColumns(
                     className="gap-2 cursor-pointer font-medium"
                     render={
                       <Link
-                        to="/liveview"
+                        to="/admin/liveview"
                         search={{ mode: "podium", contestId: String(contest.contest_id), simulate: true }}
                         target="_blank"
                         rel="noreferrer"
@@ -230,13 +238,15 @@ export function getContestColumns(
                 <DropdownMenuSeparator />
 
                 <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onClick={() => onEdit(contest)}
-                    className="gap-2 cursor-pointer"
-                  >
-                    <Pencil className="size-3.5 mr-2 text-muted-foreground" />
-                    <span>Ubah Lomba</span>
-                  </DropdownMenuItem>
+                  {!isOngoing && (
+                    <DropdownMenuItem
+                      onClick={() => onEdit(contest)}
+                      className="gap-2 cursor-pointer"
+                    >
+                      <Pencil className="size-3.5 mr-2 text-muted-foreground" />
+                      <span>Ubah Lomba</span>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem
                     onClick={() => onDelete(contest)}
                     className="gap-2 text-destructive focus:text-destructive cursor-pointer"

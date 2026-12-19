@@ -33,6 +33,8 @@ import { Step2PilihKasus } from "./step2-pilih-kasus";
 import { Step3KelompokMahasiswa } from "./step3-kelompok-mahasiswa";
 import { Step4TautkanKasus } from "./step4-tautkan-kasus";
 import { Step5PilihPenilai } from "./step5-pilih-penilai";
+import { useContestPeriodes } from "./use-contest-periodes";
+import { normalizeCaseIds, useContestValidation } from "./use-contest-validation";
 
 interface WizardStep {
   number: number;
@@ -98,9 +100,10 @@ export function TambahContestPage() {
   }, [fetchUsers, fetchKasus]);
 
   // Form State: Step 1
+  const periodes = useContestPeriodes();
   const [nama, setNama] = React.useState(existingContest?.nama || "");
   const [periodeId, setPeriodeId] = React.useState<number>(
-    existingContest?.periode_id || 1,
+    existingContest?.periode_id || 0,
   );
   const [dateRange, setDateRange] = React.useState<DateRange | undefined>(
     existingContest
@@ -114,7 +117,7 @@ export function TambahContestPage() {
 
   // Form State: Step 2 (Start clean empty if new)
   const [selectedKasusIds, setSelectedKasusIds] = React.useState<string[]>(
-    existingContest?.kasus_ids || [],
+    () => normalizeCaseIds(existingContest?.kasus_ids || []),
   );
 
   // Form State: Step 3 (Start clean with 1 empty group)
@@ -180,8 +183,28 @@ export function TambahContestPage() {
       .then((detail) => {
         if (isCancelled) return;
         if (detail) {
+          // Validasi: Lomba yang sedang berlangsung tidak boleh diubah
+          const now = new Date();
+          const parse = (d?: string) => {
+            if (!d) return new Date();
+            const clean = d.includes("T") ? d : d.replace(" ", "T");
+            return new Date(clean);
+          };
+          const start = parse(detail.tanggal_mulai);
+          const end = parse(detail.tanggal_selesai);
+          const isOngoing = !isNaN(start.getTime()) && !isNaN(end.getTime()) && now >= start && now <= end;
+
+          if (isOngoing) {
+            triggerErrorAlert(
+              "Lomba Sedang Berlangsung",
+              `Lomba "${detail.nama}" sedang berlangsung dan tidak dapat diubah demi menjaga integritas data kompetisi.`
+            );
+            navigate({ to: "/dashboard/contest" });
+            return;
+          }
+
           setNama(detail.nama || "");
-          setPeriodeId(detail.periode_id || 1);
+          setPeriodeId(detail.periode_id || 0);
 
           let parsedFrom: Date | undefined;
           let parsedTo: Date | undefined;
@@ -196,7 +219,7 @@ export function TambahContestPage() {
           setDateRange(parsedFrom && parsedTo ? { from: parsedFrom, to: parsedTo } : undefined);
 
           setDeskripsi(detail.deskripsi || "");
-          setSelectedKasusIds(detail.kasus_ids || []);
+          setSelectedKasusIds(normalizeCaseIds(detail.kasus_ids || []));
           setKelompokList(
             detail.kelompok_list && detail.kelompok_list.length > 0
               ? detail.kelompok_list
@@ -240,64 +263,56 @@ export function TambahContestPage() {
     };
   }, [editContestId, getContestDetail]);
 
-  const handleStepClick = (stepNum: number) => {
-    if (stepNum <= maxStepReached) {
-      setCurrentStep(stepNum);
-    }
-  };
+  const forms = useContestValidation({
+    nama,
+    periodeId,
+    periodes,
+    dateRange,
+    selectedKasusIds,
+    kelompokList,
+    allowSharedKasus,
+    selectedPenilaiIds,
+  });
 
-  const handleNext = () => {
-    if (currentStep < 5) {
-      const nextStep = currentStep + 1;
-      setCurrentStep(nextStep);
-      if (nextStep > maxStepReached) {
-        setMaxStepReached(nextStep);
+  function validateThrough(step: number) {
+    for (let index = 0; index < step; index++) {
+      if (!forms[index].validate()) {
+        setCurrentStep(index + 1);
+        return false;
       }
     }
-  };
-
-  const handlePrev = () => {
-    if (currentStep > 1) {
-      setCurrentStep(currentStep - 1);
-    }
-  };
-
-  const isStep1Valid =
-    nama.trim().length > 0 &&
-    Boolean(dateRange?.from) &&
-    Boolean(dateRange?.to);
-
-  const isStep2Valid = selectedKasusIds.length > 0;
-  const isStep3Valid =
-    kelompokList.length > 0 &&
-    kelompokList.every((k) => k.nama.trim().length > 0 && k.mahasiswa_ids.length > 0);
-  const isStep4Valid = kelompokList.every((k) => Boolean(k.kasus_id));
-  const isStep5Valid = selectedPenilaiIds.length > 0;
-
-  const isCurrentStepValid = () => {
-    if (currentStep === 1) return isStep1Valid;
-    if (currentStep === 2) return isStep2Valid;
-    if (currentStep === 3) return isStep3Valid;
-    if (currentStep === 4) return isStep4Valid;
-    if (currentStep === 5) return isStep5Valid;
     return true;
-  };
+  }
+
+  function handleStepClick(step: number) {
+    if (step > currentStep && !validateThrough(step - 1)) return;
+    setCurrentStep(step);
+    setMaxStepReached((previous) => Math.max(previous, step));
+  }
+
+  function handleCasesChange(ids: string[]) {
+    const nextIds = normalizeCaseIds(ids);
+    setSelectedKasusIds(nextIds);
+    setKelompokList((groups) =>
+      groups.map((group) => {
+        const assigned = group.kasus_id && `KSS-${extractNumericCaseId(group.kasus_id)}`;
+        return assigned && !nextIds.includes(assigned) ? { ...group, kasus_id: undefined } : group;
+      }),
+    );
+  }
 
   const handleSave = async () => {
-    if (!isStep1Valid || !isStep2Valid || !isStep3Valid) {
-      return;
-    }
+    if (!validateThrough(forms.length) || !dateRange?.from || !dateRange.to) return;
 
-    const formatDateForApi = (d?: Date) => {
-      if (!d) return new Date().toISOString().split("T")[0];
+    const formatDateForApi = (d: Date) => {
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, "0");
       const day = String(d.getDate()).padStart(2, "0");
       return `${y}-${m}-${day}`;
     };
 
-    const datestart = formatDateForApi(dateRange?.from);
-    const dateend = formatDateForApi(dateRange?.to);
+    const datestart = formatDateForApi(dateRange.from);
+    const dateend = formatDateForApi(dateRange.to);
 
     setIsSaving(true);
 
@@ -518,9 +533,9 @@ export function TambahContestPage() {
       const contestPayload = {
         nama: nama.trim(),
         periode_id: periodeId,
-        periode_nama: `Periode ${periodeId}`,
-        tanggal_mulai: dateRange?.from ? dateRange.from.toISOString() : new Date().toISOString(),
-        tanggal_selesai: dateRange?.to ? dateRange.to.toISOString() : new Date().toISOString(),
+        periode_nama: periodes.options.find((item) => item.periode_id === periodeId)?.periode_name,
+        tanggal_mulai: dateRange.from.toISOString(),
+        tanggal_selesai: dateRange.to.toISOString(),
         deskripsi: deskripsi.trim(),
         kasus_ids: selectedKasusIds,
         kelompok_list: kelompokList,
@@ -604,12 +619,13 @@ export function TambahContestPage() {
                 type="button"
                 key={step.number}
                 onClick={() => handleStepClick(step.number)}
-                disabled={!isAccessible}
+                aria-current={isCurrent ? "step" : undefined}
+                disabled={!isAccessible || isLoadingDetail || isSaving}
                 className={cn(
                   "relative flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all select-none shadow-2xs",
                   isCurrent
                     ? "border-primary bg-primary/10 ring-2 ring-primary/30 shadow-xs"
-                    : isCompleted
+                    : isAccessible
                       ? "border-border/80 bg-card hover:bg-muted/40 cursor-pointer"
                       : "border-border/60 bg-muted/20 opacity-60 cursor-not-allowed",
                 )}
@@ -661,6 +677,8 @@ export function TambahContestPage() {
           <>
             {currentStep === 1 && (
               <Step1InfoLomba
+                form={forms[0]}
+                periodes={periodes}
                 nama={nama}
                 onNamaChange={setNama}
                 periodeId={periodeId}
@@ -674,13 +692,15 @@ export function TambahContestPage() {
 
             {currentStep === 2 && (
               <Step2PilihKasus
+                form={forms[1]}
                 selectedKasusIds={selectedKasusIds}
-                onChange={setSelectedKasusIds}
+                onChange={handleCasesChange}
               />
             )}
 
             {currentStep === 3 && (
               <Step3KelompokMahasiswa
+                form={forms[2]}
                 kelompokList={kelompokList}
                 onChange={handleKelompokListChange}
                 onDeleteKelompok={handleDeleteKelompok}
@@ -689,6 +709,7 @@ export function TambahContestPage() {
 
             {currentStep === 4 && (
               <Step4TautkanKasus
+                form={forms[3]}
                 selectedKasusIds={selectedKasusIds}
                 kelompokList={kelompokList}
                 allowSharedKasus={allowSharedKasus}
@@ -699,6 +720,7 @@ export function TambahContestPage() {
 
             {currentStep === 5 && (
               <Step5PilihPenilai
+                form={forms[4]}
                 selectedPenilaiIds={selectedPenilaiIds}
                 onChange={setSelectedPenilaiIds}
               />
@@ -712,8 +734,8 @@ export function TambahContestPage() {
             type="button"
             variant="outline"
             size="sm"
-            onClick={handlePrev}
-            disabled={isLoadingDetail || currentStep === 1}
+            onClick={() => handleStepClick(currentStep - 1)}
+            disabled={isLoadingDetail || isSaving || currentStep === 1}
             className="h-8 gap-1.5 text-xs font-semibold"
           >
             <ArrowLeft className="size-3.5" />
@@ -729,8 +751,8 @@ export function TambahContestPage() {
               <Button
                 type="button"
                 size="sm"
-                onClick={handleNext}
-                disabled={isLoadingDetail || !isCurrentStepValid()}
+                onClick={() => handleStepClick(currentStep + 1)}
+                disabled={isLoadingDetail || isSaving}
                 className="h-8 gap-1.5 text-xs font-semibold shadow-xs"
               >
                 <span>Lanjut: {WIZARD_STEPS[currentStep].title}</span>
@@ -741,15 +763,7 @@ export function TambahContestPage() {
                 type="button"
                 size="sm"
                 onClick={handleSave}
-                disabled={
-                  isLoadingDetail ||
-                  isSaving ||
-                  !isStep1Valid ||
-                  !isStep2Valid ||
-                  !isStep3Valid ||
-                  !isStep4Valid ||
-                  !isStep5Valid
-                }
+                disabled={isLoadingDetail || isSaving}
                 className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs"
               >
                 {isSaving ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}

@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { useFieldValidation } from "@/hooks/use-field-validation";
 import { cn } from "@/lib/utils";
 import { useKasusStore } from "@/stores/kasus-store";
 import { extractNumericCaseId } from "@/services/api";
@@ -41,16 +42,23 @@ export function KasusPickerModal({
   const [selectedIds, setSelectedIds] = React.useState<string[]>(initialSelectedIds);
   const [searchQuery, setSearchQuery] = React.useState("");
 
+  const { reset, validate, error, props } = useFieldValidation({
+    selection: selectedIds.length ? undefined : "Pilih minimal satu skenario kasus.",
+  });
+
   // Sync state on open & fetch cases only if state is empty
   React.useEffect(() => {
     if (open) {
-      setSelectedIds(initialSelectedIds);
+      reset();
+      const available = new Set(kasusList.map((item) => item.id));
+      setSelectedIds(initialSelectedIds.filter((id) => available.has(id)));
       setSearchQuery("");
-      if (kasusList.length === 0) {
-        fetchKasus();
-      }
     }
-  }, [open, initialSelectedIds, kasusList.length, fetchKasus]);
+  }, [open, reset, initialSelectedIds, kasusList]);
+
+  React.useEffect(() => {
+    if (open && !kasusList.length) fetchKasus();
+  }, [open, kasusList.length, fetchKasus]);
 
   const toggleKasus = (id: string) => {
     const numId = extractNumericCaseId(id);
@@ -72,7 +80,10 @@ export function KasusPickerModal({
     });
   }, [kasusList, searchQuery]);
 
+  const choiceProps = props("selection");
+
   const handleSave = () => {
+    if (!validate()) return;
     onConfirmSelection(selectedIds);
     onOpenChange(false);
   };
@@ -138,8 +149,20 @@ export function KasusPickerModal({
         </div>
 
         {/* Card Grid in 3-4 Columns */}
-        <div className="flex-1 overflow-y-auto p-5">
-          {filteredKasus.length === 0 ? (
+        <div
+          role="group"
+          aria-busy={isLoading}
+          aria-label="Pilihan skenario kasus"
+          aria-describedby={choiceProps["aria-describedby"]}
+          aria-invalid={choiceProps["aria-invalid"]}
+          tabIndex={-1}
+          className="flex-1 overflow-y-auto p-5"
+        >
+          {isLoading ? (
+            <p role="status" className="py-8 text-center text-muted-foreground text-xs">
+              Memuat kasus…
+            </p>
+          ) : filteredKasus.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center text-xs text-muted-foreground">
               <FileCheck className="size-8 text-muted-foreground/40 mb-2" />
               <span className="font-semibold text-foreground">Skenario kasus tidak ditemukan</span>
@@ -156,10 +179,13 @@ export function KasusPickerModal({
                 const totalPasien = kasus.pasien_ids?.length || 0;
 
                 return (
-                  <div
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
                     key={kasus.id}
                     onClick={() => toggleKasus(kasus.id)}
                     className={cn(
+                      "text-left",
                       "group relative flex flex-col justify-between rounded-xl border p-3.5 transition-all cursor-pointer select-none shadow-2xs",
                       isSelected
                         ? "border-primary bg-primary/5 ring-2 ring-primary/20"
@@ -167,12 +193,12 @@ export function KasusPickerModal({
                     )}
                   >
                     {/* Header: ID Badge & Checkbox */}
-                    <div className="flex items-start justify-between gap-2">
+                    <span className="flex items-start justify-between gap-2">
                       <Badge variant="outline" className="font-mono text-[10px] bg-background">
                         {kasus.id}
                       </Badge>
 
-                      <div
+                      <span
                         className={cn(
                           "flex size-4.5 shrink-0 items-center justify-center rounded-md border transition-all",
                           isSelected
@@ -181,21 +207,21 @@ export function KasusPickerModal({
                         )}
                       >
                         {isSelected && <Check className="size-3 stroke-[3]" />}
-                      </div>
-                    </div>
+                      </span>
+                    </span>
 
                     {/* Content */}
-                    <div className="my-2.5 flex flex-col gap-1">
-                      <h4 className="font-bold text-xs leading-snug text-foreground group-hover:text-primary transition-colors line-clamp-2">
+                    <span className="my-2.5 flex flex-col gap-1">
+                      <span className="font-bold text-xs leading-snug text-foreground group-hover:text-primary transition-colors line-clamp-2">
                         {kasus.nama}
-                      </h4>
-                      <p className="line-clamp-2 text-[11px] text-muted-foreground leading-relaxed">
+                      </span>
+                      <span className="line-clamp-2 text-[11px] text-muted-foreground leading-relaxed">
                         {kasus.deskripsi}
-                      </p>
-                    </div>
+                      </span>
+                    </span>
 
                     {/* Footer Info */}
-                    <div className="flex items-center justify-between border-t border-border/40 pt-2 text-[10px] text-muted-foreground">
+                    <span className="flex items-center justify-between border-t border-border/40 pt-2 text-[10px] text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Users className="size-3" />
                         <span>{totalPasien} Pasien</span>
@@ -205,13 +231,15 @@ export function KasusPickerModal({
                         <Layers className="size-3" />
                         <span>5 Stase Ujian</span>
                       </span>
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                 );
               })}
             </div>
           )}
         </div>
+
+        {error("selection", "px-5 pb-3 text-xs")}
 
         {/* Footer Actions */}
         <DialogFooter className="m-0 flex flex-row items-center justify-between border-t bg-card px-5 py-4 shrink-0">

@@ -8,19 +8,22 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { FieldValidation } from "@/hooks/use-field-validation";
 import { useContestStore } from "@/stores/contest-store";
 import { PenilaiPickerModal } from "./penilai-picker-modal";
 
 interface Step5PilihPenilaiProps {
+  form: FieldValidation;
   selectedPenilaiIds: string[];
   onChange: (ids: string[]) => void;
 }
 
 export function Step5PilihPenilai({
+  form,
   selectedPenilaiIds,
   onChange,
 }: Step5PilihPenilaiProps) {
-  const { penilaiList, fetchUsers, isLoadingUsers } = useContestStore();
+  const { penilaiList, fetchUsers } = useContestStore();
   const [isPickerModalOpen, setIsPickerModalOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -116,12 +119,14 @@ export function Step5PilihPenilai({
         <Button
           type="button"
           variant="outline"
+          {...form.props("judges")}
           onClick={() => setIsPickerModalOpen(true)}
           className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 bg-background text-xs font-semibold text-foreground shadow-2xs transition-all hover:border-primary hover:bg-primary/5 hover:text-primary active:scale-[0.99]"
         >
           <Plus className="size-4 text-primary" />
           <span>Tambah Penilai Lomba</span>
         </Button>
+        {form.error("judges", "text-xs")}
       </div>
 
       {/* Penilai Picker Modal */}
