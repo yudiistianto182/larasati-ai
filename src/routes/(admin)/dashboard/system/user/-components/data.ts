@@ -1,7 +1,6 @@
 export interface AdminUserRow {
   user_id: number;
   user_name: string;
-  user_password?: string;
   user_fullname: string;
   user_role_id: number;
   user_is_banned: number;

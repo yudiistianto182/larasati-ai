@@ -1,20 +1,7 @@
 import * as React from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import {
-  CalendarPlus,
-  ChevronRight,
-  Database,
-  FilePlus,
-  MailIcon,
-  PlusCircle,
-  PlusCircleIcon,
-  Trophy,
-  Tv,
-  UserPlus,
-} from "lucide-react";
+import { CalendarPlus, ChevronRight, FilePlus, PlusCircle, Trophy, Tv, UserPlus } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Command,
@@ -24,7 +11,6 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from "@/components/ui/command";
 import {
   DropdownMenu,
@@ -46,7 +32,6 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { cn } from "@/lib/utils";
 import type {
   AppPath,
   NavBadge,
@@ -124,9 +109,9 @@ export function NavMain({ items }: NavMainProps) {
     return item.subItems.some((sub) => path.startsWith(sub.url));
   };
 
-  const handleSelectQuickAction = (url: string) => {
+  const handleSelectQuickAction = (url: AppPath) => {
     setQuickCreateOpen(false);
-    void navigate({ to: url as any });
+    void navigate({ href: url });
   };
 
   return (
@@ -134,141 +119,52 @@ export function NavMain({ items }: NavMainProps) {
       <SidebarGroup>
         <SidebarGroupContent className="flex flex-col gap-2">
           <SidebarMenu>
-            <SidebarMenuItem className="flex items-center gap-2">
+            <SidebarMenuItem>
               <SidebarMenuButton
                 onClick={() => setQuickCreateOpen(true)}
-                tooltip="Quick Action"
-                className="min-w-8 bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
+                tooltip="Aksi cepat"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
               >
-                <PlusCircleIcon />
-                <span>Quick Action</span>
+                <PlusCircle />
+                <span>Aksi cepat</span>
               </SidebarMenuButton>
-              <Button
-                size="icon"
-                className="h-9 w-9 shrink-0 group-data-[collapsible=icon]:opacity-0"
-                variant="outline"
-                type="button"
-                onClick={() => setQuickCreateOpen(true)}
-              >
-                <MailIcon />
-                <span className="sr-only">Quick Action</span>
-              </Button>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>
 
-      {/* Quick Create Command Dialog Modal */}
-      <CommandDialog open={quickCreateOpen} onOpenChange={setQuickCreateOpen}>
+      <CommandDialog
+        open={quickCreateOpen}
+        onOpenChange={setQuickCreateOpen}
+        title="Aksi cepat"
+        description="Pilih tindakan yang ingin dilakukan."
+      >
         <Command>
-          <CommandInput placeholder="Ketik aksi tambah cepat (Kasus, Lomba, Pasien, Periode)..." />
+          <CommandInput placeholder="Cari aksi…" />
           <CommandList>
             <CommandEmpty>Aksi tidak ditemukan.</CommandEmpty>
-
-            {/* Group 1: Tambah */}
-            <CommandGroup heading="Tambah Baru">
-              <CommandItem
-                onSelect={() => handleSelectQuickAction("/dashboard/master/kasus/tambah")}
-                className="gap-2.5 py-2.5 cursor-pointer"
-              >
-                <div className="flex size-7 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600">
-                  <FilePlus className="size-4" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="font-semibold text-xs text-foreground">Tambah Kasus Klinis Baru</span>
-                  <span className="text-[11px] text-muted-foreground">Form 4-Step Wizard Soal Klinis & Trigger</span>
-                </div>
+            <CommandGroup heading="Tambah">
+              <CommandItem onSelect={() => handleSelectQuickAction("/dashboard/master/kasus/tambah")}>
+                <FilePlus />
+                Tambah kasus klinis
               </CommandItem>
-
-              <CommandItem
-                onSelect={() => handleSelectQuickAction("/dashboard/contest/tambah")}
-                className="gap-2.5 py-2.5 cursor-pointer"
-              >
-                <div className="flex size-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600">
-                  <Trophy className="size-4" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="font-semibold text-xs text-foreground">Buat Lomba / Kontes Baru</span>
-                  <span className="text-[11px] text-muted-foreground">Wizard Konfigurasi Tim, Kasus & Aturan Ujian</span>
-                </div>
+              <CommandItem onSelect={() => handleSelectQuickAction("/dashboard/contest/tambah")}>
+                <Trophy />
+                Buat lomba
               </CommandItem>
-
-              <CommandItem
-                onSelect={() => handleSelectQuickAction("/dashboard/master/pasien?action=create")}
-                className="gap-2.5 py-2.5 cursor-pointer"
-              >
-                <div className="flex size-7 items-center justify-center rounded-lg bg-pink-500/10 text-pink-600">
-                  <UserPlus className="size-4" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="font-semibold text-xs text-foreground">Tambah Subjek Pasien Baru</span>
-                  <span className="text-[11px] text-muted-foreground">Profil Pasien dengan Tanggal Lahir & Atribut Dinamis</span>
-                </div>
-              </CommandItem>
-
-              <CommandItem
-                onSelect={() => handleSelectQuickAction("/dashboard/master/periode")}
-                className="gap-2.5 py-2.5 cursor-pointer"
-              >
-                <div className="flex size-7 items-center justify-center rounded-lg bg-purple-500/10 text-purple-600">
-                  <CalendarPlus className="size-4" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="font-semibold text-xs text-foreground">Tambah / Kelola Periode</span>
-                  <span className="text-[11px] text-muted-foreground">Master Periode Pelaksanaan Uji Kompetensi</span>
-                </div>
+              <CommandItem onSelect={() => handleSelectQuickAction("/dashboard/master/pasien?action=create")}>
+                <UserPlus />
+                Tambah pasien
               </CommandItem>
             </CommandGroup>
-
-            <CommandSeparator />
-
-            {/* Group 2: Kasus */}
-            <CommandGroup heading="Kasus">
-              <CommandItem
-                onSelect={() => handleSelectQuickAction("/dashboard/master/kasus")}
-                className="gap-2.5 py-2 cursor-pointer"
-              >
-                <Database className="size-4 text-primary" />
-                <span className="text-xs">Lihat Seluruh Daftar Kasus</span>
+            <CommandGroup heading="Kelola">
+              <CommandItem onSelect={() => handleSelectQuickAction("/dashboard/master/periode")}>
+                <CalendarPlus />
+                Kelola periode
               </CommandItem>
-              <CommandItem
-                onSelect={() => handleSelectQuickAction("/dashboard/master/kasus/tambah")}
-                className="gap-2.5 py-2 cursor-pointer"
-              >
-                <PlusCircle className="size-4 text-blue-500" />
-                <span className="text-xs">Buat Kasus Baru (Wizard)</span>
-              </CommandItem>
-            </CommandGroup>
-
-            <CommandSeparator />
-
-            {/* Group 3: Lomba */}
-            <CommandGroup heading="Lomba">
-              <CommandItem
-                onSelect={() => handleSelectQuickAction("/dashboard/contest")}
-                className="gap-2.5 py-2 cursor-pointer"
-              >
-                <Trophy className="size-4 text-amber-500" />
-                <span className="text-xs">Daftar Lomba Aktif</span>
-              </CommandItem>
-              <CommandItem
-                onSelect={() => handleSelectQuickAction("/dashboard/contest/tambah")}
-                className="gap-2.5 py-2 cursor-pointer"
-              >
-                <PlusCircle className="size-4 text-amber-600" />
-                <span className="text-xs">Buat Lomba / Kontes Baru</span>
-              </CommandItem>
-              <CommandItem
-                onSelect={() => handleSelectQuickAction("/liveview")}
-                className="gap-2.5 py-2 cursor-pointer"
-              >
-                <Tv className="size-4 text-red-500" />
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-semibold">Liveview Sirkuit Perjalanan Larasati</span>
-                  <Badge variant="outline" className="text-[9px] px-1 py-0 border-red-500/40 text-red-500">
-                    LIVE
-                  </Badge>
-                </div>
+              <CommandItem onSelect={() => handleSelectQuickAction("/admin/liveview")}>
+                <Tv />
+                Liveview Sirkuit
               </CommandItem>
             </CommandGroup>
           </CommandList>
@@ -449,33 +345,11 @@ function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive }: Na
 }
 
 function NavItemBadge({ badge }: { badge?: NavBadge }) {
-  if (!badge) {
-    return null;
-  }
-
-  if (badge === "live") {
-    return (
-      <SidebarMenuBadge
-        className="flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400 font-bold text-[10px] uppercase tracking-wider"
-      >
-        <span className="relative flex size-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
-          <span className="relative inline-flex size-2 rounded-full bg-red-500" />
-        </span>
-        <span>LIVE</span>
-      </SidebarMenuBadge>
-    );
-  }
+  if (!badge) return null;
 
   return (
-    <SidebarMenuBadge
-      className={cn(
-        "rounded-sm border capitalize",
-        badge === "new" &&
-        "border-green-600 text-green-600 peer-hover/menu-button:text-green-600 peer-data-active/menu-button:text-green-600",
-        badge === "soon" && "border-muted-foreground text-muted-foreground",
-      )}
-    >
+    <SidebarMenuBadge className="gap-1.5 rounded-full border bg-muted px-2 text-[10px] uppercase">
+      {badge === "live" && <span className="size-1.5 rounded-full bg-primary" />}
       {badge}
     </SidebarMenuBadge>
   );

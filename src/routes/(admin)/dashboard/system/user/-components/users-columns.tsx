@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { Eye, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,6 @@ import type { AdminUserRow } from "./data";
 export const getAdminUsersColumns = (
   onEdit: (user: AdminUserRow) => void,
   onDelete: (user: AdminUserRow) => void,
-  onViewPassword: (user: AdminUserRow) => void
 ): ColumnDef<DataTableFeatures, AdminUserRow>[] => [
   {
     id: "select",
@@ -25,14 +24,14 @@ export const getAdminUsersColumns = (
       <Checkbox
         checked={table.getIsAllPageRowsSelected()}
         onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
+        aria-label="Pilih semua"
       />
     ),
     cell: ({ row }) => (
       <Checkbox
         checked={row.getIsSelected()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
+        aria-label="Pilih baris"
       />
     ),
     enableSorting: false,
@@ -40,7 +39,7 @@ export const getAdminUsersColumns = (
   },
   {
     id: "user_identity",
-    header: "User",
+    header: "Pengguna",
     accessorFn: (row) => `${row.user_fullname} ${row.user_name}`,
     cell: ({ row }) => (
       <div className="flex flex-col gap-0.5">
@@ -59,26 +58,8 @@ export const getAdminUsersColumns = (
     cell: ({ row }) => <span className="text-muted-foreground">{row.original.user_email}</span>,
   },
   {
-    accessorKey: "user_password",
-    header: "Password",
-    cell: ({ row }) => (
-      <div className="flex items-center gap-1.5">
-        <span className="font-mono text-muted-foreground text-xs">••••••••</span>
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          className="size-6 text-muted-foreground hover:text-foreground"
-          onClick={() => onViewPassword(row.original)}
-          aria-label="View password"
-        >
-          <Eye className="size-3.5" />
-        </Button>
-      </div>
-    ),
-  },
-  {
     accessorKey: "role_name",
-    header: "Role",
+    header: "Peran",
     cell: ({ row }) => {
       const role = row.original.role_name || "User";
       const roleLower = role.toLowerCase();
@@ -110,14 +91,14 @@ export const getAdminUsersColumns = (
   },
   {
     id: "actions",
-    header: () => <div className="text-right">Actions</div>,
+    header: () => <div className="text-right">Aksi</div>,
     cell: ({ row }) => (
       <div className="text-right">
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
               <Button
-                aria-label={`Open actions for ${row.original.user_name}`}
+                aria-label={`Aksi untuk ${row.original.user_name}`}
                 className="size-8 rounded-md text-muted-foreground hover:bg-muted/50"
                 size="icon-sm"
                 variant="ghost"

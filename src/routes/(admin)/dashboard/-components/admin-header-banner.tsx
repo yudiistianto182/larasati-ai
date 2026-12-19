@@ -126,7 +126,7 @@ export function AdminHeaderBanner({
               nativeButton={false}
               render={
                 <Link
-                  to="/liveview"
+                  to="/admin/liveview"
                   search={{
                     mode: "podium",
                     contestId: selectedContest?.id,
@@ -148,7 +148,7 @@ export function AdminHeaderBanner({
               nativeButton={false}
               render={
                 <Link
-                  to="/liveview"
+                  to="/admin/liveview"
                   search={{ contestId: selectedContest?.id }}
                   target="_blank"
                   rel="noreferrer"
