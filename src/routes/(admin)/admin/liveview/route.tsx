@@ -2,6 +2,7 @@ import * as React from "react";
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { useProductSessionExpiry } from "@/hooks/use-product-session-expiry";
 import { loadAdminSession } from "@/lib/admin-session-route";
+import { SessionPending } from "@/routes/-components/session-pending";
 import { Flag, Trophy } from "lucide-react";
 
 import { contestService } from "@/services/api/contest-service";
@@ -25,6 +26,8 @@ import { ModePodiumView } from "./-components/mode-podium-view";
 // import { WaypointDetailModal } from "./-components/waypoint-detail-modal";
 
 export const Route = createFileRoute("/(admin)/admin/liveview")({
+  ssr: false,
+  pendingComponent: SessionPending,
   beforeLoad: () => loadAdminSession(),
   component: LiveviewRouteComponent,
 });

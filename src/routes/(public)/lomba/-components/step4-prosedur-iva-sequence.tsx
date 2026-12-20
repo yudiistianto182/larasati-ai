@@ -152,6 +152,7 @@ function SortableSelectedStepRow({
 // MAIN COMPONENT: 2-COLUMN SIDE-BY-SIDE INTERACTION WITH 10 PLACEHOLDERS
 // ============================================================================
 interface Step4ProsedurIvaSequenceProps {
+  canSubmit: () => boolean;
   steps?: StepItem[];
   onChange?: (steps: StepItem[]) => void;
   kasus?: Kasus;
@@ -161,6 +162,7 @@ interface Step4ProsedurIvaSequenceProps {
 }
 
 export function Step4ProsedurIvaSequence({
+  canSubmit,
   steps: initialSteps,
   onChange,
   kasus,
@@ -181,6 +183,8 @@ export function Step4ProsedurIvaSequence({
       if (responseId && activeCasequestId) {
         if (saveAnswerTimeoutRef.current) clearTimeout(saveAnswerTimeoutRef.current);
         saveAnswerTimeoutRef.current = setTimeout(() => {
+          saveAnswerTimeoutRef.current = null;
+          if (!canSubmit()) return;
           const formattedAnswers = currentSteps.map((s, idx) => ({
             casequestos_id: String(s.id),
             order: idx + 1,
@@ -201,7 +205,7 @@ export function Step4ProsedurIvaSequence({
         }, 400);
       }
     },
-    [responseId, casequestId, kasus],
+    [responseId, casequestId, kasus, canSubmit],
   );
 
   React.useEffect(() => {
@@ -209,7 +213,7 @@ export function Step4ProsedurIvaSequence({
       if (saveAnswerTimeoutRef.current) {
         clearTimeout(saveAnswerTimeoutRef.current);
         const activeCasequestId = casequestId || kasus?.stase_data?.stase3?.casequest_id;
-        if (responseId && activeCasequestId) {
+        if (responseId && activeCasequestId && canSubmit()) {
           const formattedAnswers = latestStepsRef.current.map((s, idx) => ({
             casequestos_id: String(s.id),
             order: idx + 1,
@@ -230,7 +234,7 @@ export function Step4ProsedurIvaSequence({
         }
       }
     };
-  }, [responseId, casequestId, kasus]);
+  }, [responseId, casequestId, kasus, canSubmit]);
 
   // Extract steps from active case or fallback
   const allCaseSteps: StepItem[] = React.useMemo(() => {

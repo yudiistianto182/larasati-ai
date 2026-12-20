@@ -43,7 +43,6 @@ import { Route as mainDashboardProfileRouteRouteImport } from './routes/(main)/d
 import { Route as mainDashboardRolesRouteRouteImport } from './routes/(main)/dashboard/roles/route'
 import { Route as mainDashboardTasksRouteRouteImport } from './routes/(main)/dashboard/tasks/route'
 import { Route as mainDashboardUsersRouteRouteImport } from './routes/(main)/dashboard/users/route'
-import { Route as ApiBackendSplatRouteImport } from './routes/api/backend/$'
 import { Route as ApiIntegrationsLombaRouteImport } from './routes/api/integrations/lomba'
 import { Route as adminDashboardConfigPasienRouteRouteImport } from './routes/(admin)/dashboard/config/pasien/route'
 import { Route as adminDashboardContestIndexRouteImport } from './routes/(admin)/dashboard/contest/index'
@@ -253,11 +252,6 @@ const mainDashboardUsersRouteRoute = mainDashboardUsersRouteRouteImport.update({
   path: '/users',
   getParentRoute: () => mainDashboardRouteRoute,
 } as any)
-const ApiBackendSplatRoute = ApiBackendSplatRouteImport.update({
-  id: '/api/backend/$',
-  path: '/api/backend/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiIntegrationsLombaRoute = ApiIntegrationsLombaRouteImport.update({
   id: '/api/integrations/lomba',
   path: '/api/integrations/lomba',
@@ -419,7 +413,6 @@ export interface FileRoutesByFullPath {
   '/dashboard/tasks': typeof mainDashboardTasksRouteRoute
   '/dashboard/users': typeof mainDashboardUsersRouteRoute
   '/dashboard/$': typeof mainDashboardSplatRoute
-  '/api/backend/$': typeof ApiBackendSplatRoute
   '/api/integrations/lomba': typeof ApiIntegrationsLombaRoute
   '/dashboard/': typeof adminDashboardIndexRoute
   '/dashboard/config/pasien': typeof adminDashboardConfigPasienRouteRoute
@@ -477,7 +470,6 @@ export interface FileRoutesByTo {
   '/dashboard/tasks': typeof mainDashboardTasksRouteRoute
   '/dashboard/users': typeof mainDashboardUsersRouteRoute
   '/dashboard/$': typeof mainDashboardSplatRoute
-  '/api/backend/$': typeof ApiBackendSplatRoute
   '/api/integrations/lomba': typeof ApiIntegrationsLombaRoute
   '/dashboard/config/pasien': typeof adminDashboardConfigPasienRouteRoute
   '/dashboard/contest/$contestId': typeof adminDashboardContestContestIdRouteRoute
@@ -536,7 +528,6 @@ export interface FileRoutesById {
   '/(main)/dashboard/tasks': typeof mainDashboardTasksRouteRoute
   '/(main)/dashboard/users': typeof mainDashboardUsersRouteRoute
   '/(main)/dashboard/$': typeof mainDashboardSplatRoute
-  '/api/backend/$': typeof ApiBackendSplatRoute
   '/api/integrations/lomba': typeof ApiIntegrationsLombaRoute
   '/(admin)/dashboard/': typeof adminDashboardIndexRoute
   '/(admin)/dashboard/config/pasien': typeof adminDashboardConfigPasienRouteRoute
@@ -596,7 +587,6 @@ export interface FileRouteTypes {
     | '/dashboard/tasks'
     | '/dashboard/users'
     | '/dashboard/$'
-    | '/api/backend/$'
     | '/api/integrations/lomba'
     | '/dashboard/'
     | '/dashboard/config/pasien'
@@ -654,7 +644,6 @@ export interface FileRouteTypes {
     | '/dashboard/tasks'
     | '/dashboard/users'
     | '/dashboard/$'
-    | '/api/backend/$'
     | '/api/integrations/lomba'
     | '/dashboard/config/pasien'
     | '/dashboard/contest/$contestId'
@@ -712,7 +701,6 @@ export interface FileRouteTypes {
     | '/(main)/dashboard/tasks'
     | '/(main)/dashboard/users'
     | '/(main)/dashboard/$'
-    | '/api/backend/$'
     | '/api/integrations/lomba'
     | '/(admin)/dashboard/'
     | '/(admin)/dashboard/config/pasien'
@@ -749,7 +737,6 @@ export interface RootRouteChildren {
   mainUnauthorizedRoute: typeof mainUnauthorizedRoute
   adminAdminLiveviewRouteRoute: typeof adminAdminLiveviewRouteRoute
   mainAuthV2RouteRoute: typeof mainAuthV2RouteRouteWithChildren
-  ApiBackendSplatRoute: typeof ApiBackendSplatRoute
   ApiIntegrationsLombaRoute: typeof ApiIntegrationsLombaRoute
   mainAuthV1LoginRouteRoute: typeof mainAuthV1LoginRouteRoute
   mainAuthV1RegisterRouteRoute: typeof mainAuthV1RegisterRouteRoute
@@ -994,13 +981,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/users'
       preLoaderRoute: typeof mainDashboardUsersRouteRouteImport
       parentRoute: typeof mainDashboardRouteRoute
-    }
-    '/api/backend/$': {
-      id: '/api/backend/$'
-      path: '/api/backend/$'
-      fullPath: '/api/backend/$'
-      preLoaderRoute: typeof ApiBackendSplatRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/api/integrations/lomba': {
       id: '/api/integrations/lomba'
@@ -1291,7 +1271,6 @@ const rootRouteChildren: RootRouteChildren = {
   mainUnauthorizedRoute: mainUnauthorizedRoute,
   adminAdminLiveviewRouteRoute: adminAdminLiveviewRouteRoute,
   mainAuthV2RouteRoute: mainAuthV2RouteRouteWithChildren,
-  ApiBackendSplatRoute: ApiBackendSplatRoute,
   ApiIntegrationsLombaRoute: ApiIntegrationsLombaRoute,
   mainAuthV1LoginRouteRoute: mainAuthV1LoginRouteRoute,
   mainAuthV1RegisterRouteRoute: mainAuthV1RegisterRouteRoute,

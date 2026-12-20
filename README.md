@@ -44,7 +44,13 @@ Jika `groups` belum ada atau formatnya keliru, penonton tetap melihat sirkuit ta
 | `LARASATI_LIVEVIEW_PATH` | Path sementara tayangan dan publikasi. Default `/v1/liveview`. |
 | `LARASATI_INTEGRATION_CONTESTS_PATH` | Path sementara akses status untuk integrasi. Default `/v1/integrations/lomba`. |
 
-Untuk data asli, aplikasi meneruskan CRUD, login, verifikasi profil, dan logout ke API Larasati di `https://larasati.online/api`. Token sesi disimpan di cookie terenkripsi dengan kunci acak untuk setiap proses server. Sesi berakhir ketika proses dimulai ulang; deployment dengan beberapa proses memerlukan penyimpanan kunci sesi bersama. Kredensial provider yang dipakai fitur AI dibaca oleh server dari API SysConfig Larasati. Saat mengaktifkan key provider, backend perlu memperbarui konfigurasi provider yang terkait, seperti `GEMINI_API_KEY` atau `SIMLI_API_KEY`.
+## Login dan akses API
+
+Browser memanggil `https://larasati.online/api/v1/...` langsung untuk login, profil, logout, dan data lomba. Token akun disimpan di `localStorage` dengan nama `app_auth_token`. Saat membuka halaman lomba, dashboard, atau Live View admin, aplikasi memeriksa token lewat `/v1/auth/profile`. Pengguna versi lama yang hanya memiliki cookie sesi perlu login ulang sekali.
+
+Perubahan akun dan logout berlaku di tab lain pada origin yang sama. JavaScript di origin tersebut dapat membaca token akun. API Larasati bertanggung jawab membatasi akses baca dan tulis per tim.
+
+Fungsi server untuk AI dan pengelolaan khusus memeriksa token Bearer dan izin pengguna melalui API. Kredensial provider AI tetap dibaca di server dari API SysConfig Larasati. Saat mengaktifkan key provider, backend perlu memperbarui konfigurasi terkait, seperti `GEMINI_API_KEY` atau `SIMLI_API_KEY`.
 
 ## Kontrak sementara untuk integrasi backend
 
