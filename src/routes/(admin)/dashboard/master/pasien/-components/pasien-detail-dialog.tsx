@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-import { calculateAge, type Pasien } from "./data";
+import type { Pasien } from "./data";
 
 interface PasienDetailDialogProps {
   open: boolean;
@@ -28,8 +28,6 @@ export function PasienDetailDialog({
 }: PasienDetailDialogProps) {
   if (!pasien) return null;
 
-  const age = pasien.tanggal_lahir ? calculateAge(pasien.tanggal_lahir) : (pasien.umur ?? 0);
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
@@ -41,7 +39,8 @@ export function PasienDetailDialog({
             <div>
               <DialogTitle className="text-base">{pasien.nama}</DialogTitle>
               <DialogDescription className="font-mono text-xs">
-                {pasien.id} &bull; Dibuat pada {pasien.created_at}
+                {pasien.id}
+                {pasien.created_at && ` • Dibuat pada ${pasien.created_at}`}
               </DialogDescription>
             </div>
           </div>
@@ -52,7 +51,9 @@ export function PasienDetailDialog({
           <div className="grid grid-cols-2 gap-3 rounded-xl border bg-muted/20 p-3.5 text-xs">
             <div>
               <span className="text-muted-foreground block mb-0.5">Umur Pasien:</span>
-              <span className="font-semibold text-foreground text-sm">{age} Tahun</span>
+              <span className="font-semibold text-foreground text-sm">
+                {pasien.umur == null ? "—" : `${pasien.umur} Tahun`}
+              </span>
             </div>
             <div>
               <span className="text-muted-foreground block mb-0.5">Tanggal Lahir:</span>

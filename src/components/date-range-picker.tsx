@@ -1,5 +1,5 @@
 import * as React from "react";
-import { format } from "date-fns";
+import { format, isValid } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
 import type { DateRange } from "react-day-picker";
 
@@ -8,7 +8,9 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
-interface DateRangePickerProps {
+interface DateRangePickerProps extends Pick<React.AriaAttributes, "aria-invalid" | "aria-describedby"> {
+  id?: string;
+  onBlur?: () => void;
   value?: DateRange;
   date?: DateRange;
   onChange?: (value: DateRange | undefined) => void;
@@ -19,6 +21,8 @@ interface DateRangePickerProps {
 }
 
 export function DateRangePicker({
+  id,
+  onBlur,
   value,
   date,
   onChange,
@@ -26,11 +30,14 @@ export function DateRangePicker({
   placeholder = "Pilih rentang tanggal...",
   className,
   align = "start",
+  ...accessibility
 }: DateRangePickerProps) {
+  const triggerId = React.useId();
   const [open, setOpen] = React.useState(false);
   const [internalDateRange, setInternalDateRange] = React.useState<DateRange | undefined>(undefined);
 
-  const activeRange = date ?? value ?? internalDateRange;
+  const range = date ?? value ?? internalDateRange;
+  const activeRange = range?.from && isValid(range.from) && (!range.to || isValid(range.to)) ? range : undefined;
   let dateRangeLabel = placeholder;
 
   if (activeRange?.from && activeRange?.to) {
@@ -48,12 +55,23 @@ export function DateRangePicker({
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        if (!nextOpen) onBlur?.();
+      }}
+    >
       <PopoverTrigger
+        id={id ?? triggerId}
+        {...accessibility}
+        onBlur={() => {
+          if (!open) onBlur?.();
+        }}
         render={
           <Button
             variant="outline"
-            id="date"
+            type="button"
             className={cn(
               "w-full h-8 justify-start text-left font-normal text-xs bg-background transition-colors",
               !activeRange?.from && "text-muted-foreground",

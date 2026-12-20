@@ -25,15 +25,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
+import { requiredText, useFieldValidation } from "@/hooks/use-field-validation";
 import { dataTableFeatures } from "@/lib/data-table-features";
+import { periodeService } from "@/services/api";
 
-import { type PeriodeRow } from "./data";
+import type { PeriodeRow } from "./data";
 import { getPeriodeColumns } from "./periode-columns";
 import { PeriodeTable } from "./periode-table";
-import { periodeService } from "@/services/api";
 
 export function Periode() {
   // Periodes list state (purely from API, no fallback data)
@@ -73,11 +75,18 @@ export function Periode() {
 
   // Dialog and form states
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
-  const [newPeriodeName, setNewPeriodeName] = React.useState("");
-
-  // Edit states
   const [editingPeriode, setEditingPeriode] = React.useState<PeriodeRow | null>(null);
-  const [editPeriodeName, setEditPeriodeName] = React.useState("");
+  const [periodeName, setPeriodeName] = React.useState("");
+  const [isSaving, setIsSaving] = React.useState(false);
+  const duplicate = periodes.some(
+    (period) =>
+      period.periode_id !== editingPeriode?.periode_id &&
+      period.periode_name?.trim().toLowerCase() === periodeName.trim().toLowerCase(),
+  );
+  const form = useFieldValidation({
+    name: requiredText(periodeName, "Nama periode") ?? (duplicate ? "Nama periode sudah digunakan." : undefined),
+  });
+  const resetForm = form.reset;
 
   // Delete confirmation states
   const [deletingPeriode, setDeletingPeriode] = React.useState<PeriodeRow | null>(null);
@@ -90,18 +99,23 @@ export function Periode() {
     pageSize: 10,
   });
 
-  const handleEditTrigger = React.useCallback((periode: PeriodeRow) => {
-    setEditingPeriode(periode);
-    setEditPeriodeName(periode.periode_name);
-  }, []);
+  const openPeriodeForm = React.useCallback(
+    (periode: PeriodeRow | null) => {
+      resetForm();
+      setEditingPeriode(periode);
+      setPeriodeName(periode?.periode_name ?? "");
+      setIsDialogOpen(true);
+    },
+    [resetForm],
+  );
 
   const handleDeleteTrigger = React.useCallback((periode: PeriodeRow) => {
     setDeletingPeriode(periode);
   }, []);
 
   const columns = React.useMemo(
-    () => getPeriodeColumns(handleEditTrigger, handleDeleteTrigger),
-    [handleEditTrigger, handleDeleteTrigger],
+    () => getPeriodeColumns(openPeriodeForm, handleDeleteTrigger),
+    [openPeriodeForm, handleDeleteTrigger],
   );
 
   const table = useTable({
@@ -122,36 +136,25 @@ export function Periode() {
 
   const searchQuery = (table.getColumn("periode_name")?.getFilterValue() as string | undefined) ?? "";
 
-  const handleAddPeriode = async (e: React.FormEvent) => {
+  const handlePeriodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPeriodeName.trim()) return;
+    if (isSaving || !form.validate()) return;
 
+    setIsSaving(true);
     try {
-      await periodeService.create({ periode_name: newPeriodeName.trim() });
+      const payload = { periode_name: periodeName.trim() };
+      if (editingPeriode) {
+        await periodeService.update(editingPeriode.periode_id, payload);
+      } else {
+        await periodeService.create(payload);
+      }
       await fetchPeriodes();
+      setIsDialogOpen(false);
     } catch (err) {
-      console.error("[Periode] Gagal menambahkan periode:", err);
+      console.error("[Periode] Gagal menyimpan periode:", err);
+    } finally {
+      setIsSaving(false);
     }
-
-    setNewPeriodeName("");
-    setIsDialogOpen(false);
-  };
-
-  const handleEditPeriodeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingPeriode || !editPeriodeName.trim()) return;
-
-    try {
-      await periodeService.update(editingPeriode.periode_id, {
-        periode_name: editPeriodeName.trim(),
-      });
-      await fetchPeriodes();
-    } catch (err) {
-      console.error("[Periode] Gagal mengupdate periode:", err);
-    }
-
-    setEditingPeriode(null);
-    setEditPeriodeName("");
   };
 
   const confirmDeletePeriode = async () => {
@@ -252,7 +255,8 @@ export function Periode() {
               </InputGroupAddon>
               <InputGroupInput
                 className="h-7 text-xs"
-                placeholder="Cari nama periode..."
+                aria-label="Cari nama periode"
+                placeholder="Cari nama periode…"
                 value={searchQuery}
                 onChange={(event) => {
                   table.getColumn("periode_name")?.setFilterValue(event.target.value || undefined);
@@ -261,8 +265,8 @@ export function Periode() {
               />
             </InputGroup>
 
-            <Button size="sm" className="h-7 text-xs" onClick={() => setIsDialogOpen(true)}>
-              <Plus className="size-3.5" /> Tambah Periode
+            <Button size="sm" onClick={() => openPeriodeForm(null)}>
+              <Plus data-icon="inline-start" /> Tambah Periode
             </Button>
           </CardAction>
         </CardHeader>
@@ -272,87 +276,38 @@ export function Periode() {
         </CardContent>
       </Card>
 
-      {/* Add Periode Dialog Modal */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog open={isDialogOpen} onOpenChange={(open) => !isSaving && setIsDialogOpen(open)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Tambah Periode Baru</DialogTitle>
+            <DialogTitle>{editingPeriode ? "Ubah Nama Periode" : "Tambah Periode Baru"}</DialogTitle>
             <DialogDescription>
-              Masukkan nama periode baru yang ingin ditambahkan ke dalam sistem.
+              {editingPeriode ? "Perbarui nama periode yang dipilih." : "Masukkan nama periode pelaksanaan lomba."}
             </DialogDescription>
           </DialogHeader>
-
-          <form onSubmit={handleAddPeriode} className="grid gap-4 py-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="periode-name">
-                Nama Periode <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="periode-name"
-                placeholder="Contoh: Periode 2027"
-                value={newPeriodeName}
-                onChange={(e) => setNewPeriodeName(e.target.value)}
-                autoFocus
-                required
-              />
-            </div>
-
-            <DialogFooter className="mt-2 gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setIsDialogOpen(false);
-                  setNewPeriodeName("");
-                }}
-              >
+          <form noValidate onSubmit={handlePeriodeSubmit} className="flex flex-col gap-4">
+            <FieldGroup>
+              <Field data-invalid={form.invalid("name")}>
+                <FieldLabel htmlFor="periode-name">
+                  Nama periode <span className="text-destructive" aria-hidden="true">*</span>
+                </FieldLabel>
+                <Input
+                  {...form.props("name")}
+                  id="periode-name"
+                  placeholder="Periode 2027"
+                  value={periodeName}
+                  onChange={(event) => setPeriodeName(event.target.value)}
+                  required
+                />
+                {form.error("name")}
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={isSaving} onClick={() => setIsDialogOpen(false)}>
                 Batal
               </Button>
-              <Button type="submit" disabled={!newPeriodeName.trim()}>
-                Tambah Periode
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Periode Dialog Modal */}
-      <Dialog open={editingPeriode !== null} onOpenChange={(open) => !open && setEditingPeriode(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Ubah Nama Periode</DialogTitle>
-            <DialogDescription>
-              Perbarui nama periode yang dipilih.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleEditPeriodeSubmit} className="grid gap-4 py-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="edit-periode-name">
-                Nama Periode <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="edit-periode-name"
-                value={editPeriodeName}
-                onChange={(e) => setEditPeriodeName(e.target.value)}
-                autoFocus
-                required
-              />
-            </div>
-
-            <DialogFooter className="mt-2 gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setEditingPeriode(null);
-                  setEditPeriodeName("");
-                }}
-              >
-                Batal
-              </Button>
-              <Button type="submit" disabled={!editPeriodeName.trim()}>
-                Simpan Perubahan
+              <Button type="submit" disabled={isSaving}>
+                {isSaving && <Spinner data-icon="inline-start" />}
+                {editingPeriode ? "Simpan Perubahan" : "Tambah Periode"}
               </Button>
             </DialogFooter>
           </form>

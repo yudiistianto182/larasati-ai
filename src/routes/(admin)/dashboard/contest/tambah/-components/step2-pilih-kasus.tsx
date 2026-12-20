@@ -10,6 +10,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { FieldValidation } from "@/hooks/use-field-validation";
 import type { Kasus } from "@/routes/(admin)/dashboard/master/kasus/-components/data";
 import { useKasusStore } from "@/stores/kasus-store";
 import { extractNumericCaseId } from "@/services/api";
@@ -17,12 +18,13 @@ import { DetailKasusModal } from "./detail-kasus-modal";
 import { KasusPickerModal } from "./kasus-picker-modal";
 
 interface Step2PilihKasusProps {
+  form: FieldValidation;
   selectedKasusIds: string[];
   onChange: (ids: string[]) => void;
 }
 
-export function Step2PilihKasus({ selectedKasusIds, onChange }: Step2PilihKasusProps) {
-  const { kasusList, fetchKasus, isLoading } = useKasusStore();
+export function Step2PilihKasus({ form, selectedKasusIds, onChange }: Step2PilihKasusProps) {
+  const { kasusList, fetchKasus } = useKasusStore();
   const [isPickerModalOpen, setIsPickerModalOpen] = React.useState(false);
   const [viewingKasus, setViewingKasus] = React.useState<Kasus | null>(null);
 
@@ -155,22 +157,25 @@ export function Step2PilihKasus({ selectedKasusIds, onChange }: Step2PilihKasusP
         )}
 
         {/* Large Dashed Box with Centered + to open Picker Modal */}
-        <div
+        <button
+          type="button"
+          {...form.props("cases")}
           onClick={() => setIsPickerModalOpen(true)}
-          className="group flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border/80 bg-muted/10 p-6 text-center transition-all duration-200 hover:border-primary/60 hover:bg-primary/5 active:scale-[0.99]"
+          className="group flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border/80 bg-muted/10 p-6 text-center transition-all duration-200 hover:border-primary/60 hover:bg-primary/5 active:scale-[0.99] aria-invalid:border-destructive"
         >
-          <div className="flex size-11 items-center justify-center rounded-full border border-border/80 bg-background shadow-xs transition-transform duration-200 group-hover:scale-110 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground text-primary">
+          <span className="flex size-11 items-center justify-center rounded-full border border-border/80 bg-background shadow-xs transition-transform duration-200 group-hover:scale-110 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground text-primary">
             <Plus className="size-5 stroke-[2.5]" />
-          </div>
-          <div className="flex flex-col">
+          </span>
+          <span className="flex flex-col">
             <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
               {selectedKasusIds.length > 0 ? "+ Tambah / Kelola Skenario Kasus Lomba" : "+ Pilih Skenario Kasus Lomba"}
             </span>
             <span className="text-[11px] text-muted-foreground mt-0.5">
               Klik di sini untuk membuka katalog skenario Master Kasus dan memilih instrumen ujian
             </span>
-          </div>
-        </div>
+          </span>
+        </button>
+        {form.error("cases", "text-xs")}
       </div>
 
       {/* Kasus Multi-Select Modal Dialog */}

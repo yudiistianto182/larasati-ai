@@ -1,18 +1,10 @@
+import { ArrowRight, Crown, Flame, Heart, Quote, Shield, Sparkles, Volume2 } from "lucide-react";
 import * as React from "react";
-import {
-  ArrowRight,
-  Crown,
-  Flame,
-  Heart,
-  Quote,
-  Shield,
-  Sparkles,
-  Volume2,
-} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { currentLombaTheme } from "@/styles/lomba-theme";
 import { playCtaClickSound, playTransitionChime } from "./lomba-sound-effects";
 
 interface LombaPrologScreenProps {
@@ -307,7 +299,7 @@ export function LombaPrologScreen({ onProceed }: LombaPrologScreenProps) {
             </div>
 
             {/* Bottom Action Row: Proceed to Login / Start Journey */}
-            <div className="pt-4 border-t border-[#8c6d23]/30 flex flex-col sm:flex-row items-end justify-between gap-3 mt-4">
+            <div className={cn("mt-4 border-t pt-4", currentLombaTheme.borderGold)}>
               <Button
                 type="button"
                 size="lg"
@@ -316,10 +308,16 @@ export function LombaPrologScreen({ onProceed }: LombaPrologScreenProps) {
                   playTransitionChime();
                   onProceed();
                 }}
-                className="w-full sm:w-auto h-12 px-8 rounded-xl bg-gradient-to-r from-[#8c6d23] via-[#d4af37] to-[#8c6d23] text-[#14100c] text-xs font-serif font-black tracking-widest uppercase shadow-[0_0_25px_rgba(212,175,55,0.45)] hover:brightness-115 transition-all cursor-pointer border border-[#fff8db]/70 gap-2 active:scale-98 group"
+                className={cn(
+                  currentLombaTheme.btnPrimary,
+                  currentLombaTheme.borderGold,
+                  "group h-auto min-h-12 w-full cursor-pointer gap-2 rounded-xl py-2",
+                  "focus-visible:border-amber-300 focus-visible:ring-amber-300/40",
+                  "font-serif text-xs font-black tracking-wider whitespace-normal uppercase sm:tracking-widest",
+                )}
               >
                 <span>Mulai Larasati Journey</span>
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                <ArrowRight data-icon="inline-end" className="transition-transform group-hover:translate-x-1" />
               </Button>
             </div>
 

@@ -1,5 +1,5 @@
 import { TanStackDevtools } from "@tanstack/react-devtools";
-import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+import { createRootRoute, HeadContent, notFound, Scripts } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { Toaster } from "@/components/ui/toast";
@@ -15,7 +15,21 @@ import appCss from "../styles/styles.css?url";
 import { NotFound } from "./-components/not-found";
 import { RootError } from "./-components/root-error";
 
+// Use route IDs because the product and the template share the /dashboard path.
+const templateRoutes = [
+  "/(main)/auth",
+  "/(main)/dashboard",
+  "/(main)/chat",
+  "/(main)/mail",
+  "/(admin)/dashboard/admin-default",
+];
+
 export const Route = createRootRoute({
+  beforeLoad: ({ matches }) => {
+    if (matches.some(({ routeId }) => templateRoutes.some((id) => routeId === id || routeId.startsWith(`${id}/`)))) {
+      throw notFound();
+    }
+  },
   head: () => ({
     meta: [
       {
@@ -68,7 +82,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 
   return (
     <html
-      lang="en"
+      lang="id"
       data-theme-mode={theme_mode}
       data-theme-preset={theme_preset}
       data-content-layout={content_layout}
@@ -91,17 +105,19 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             <GlobalErrorModal />
           </PreferencesStoreProvider>
         </TooltipProvider>
-        <TanStackDevtools
-          config={{
-            position: "bottom-right",
-          }}
-          plugins={[
-            {
-              name: "Tanstack Router",
-              render: <TanStackRouterDevtoolsPanel />,
-            },
-          ]}
-        />
+        {import.meta.env.DEV && import.meta.env.VITE_SHOW_DEVTOOLS === "true" && (
+          <TanStackDevtools
+            config={{
+              position: "bottom-right",
+            }}
+            plugins={[
+              {
+                name: "Tanstack Router",
+                render: <TanStackRouterDevtoolsPanel />,
+              },
+            ]}
+          />
+        )}
         <Scripts />
       </body>
     </html>

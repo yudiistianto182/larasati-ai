@@ -11,8 +11,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useFieldValidation } from "@/hooks/use-field-validation";
 import { cn } from "@/lib/utils";
 import type { Kasus } from "@/routes/(admin)/dashboard/master/kasus/-components/data";
+import { extractNumericCaseId } from "@/services/api";
 import type { KelompokLomba } from "@/stores/contest-store";
 
 interface GroupKasusPickerModalProps {
@@ -34,17 +36,30 @@ export function GroupKasusPickerModal({
   allowSharedKasus,
   onSelectKasus,
 }: GroupKasusPickerModalProps) {
-  const [selectedCaseId, setSelectedCaseId] = React.useState<string>(kelompok?.kasus_id || "");
+  const currentId = kelompok?.kasus_id && `KSS-${extractNumericCaseId(kelompok.kasus_id)}`;
+  const [selectedCaseId, setSelectedCaseId] = React.useState(currentId ?? "");
+  const unavailable = !allowSharedKasus && assignedOtherCaseIds.has(selectedCaseId);
+  const { reset, validate, error, props } = useFieldValidation({
+    selection: !availableKasus.some((item) => item.id === selectedCaseId)
+      ? "Pilih satu kasus untuk kelompok ini."
+      : unavailable
+        ? "Kasus sudah digunakan kelompok lain. Pilih kasus yang berbeda."
+        : undefined,
+  });
 
   React.useEffect(() => {
-    if (open && kelompok) {
-      setSelectedCaseId(kelompok.kasus_id || "");
+    if (open) {
+      reset();
+      setSelectedCaseId(currentId ?? "");
     }
-  }, [open, kelompok]);
+  }, [open, currentId, reset]);
 
   if (!kelompok) return null;
 
+  const choiceProps = props("selection");
+
   const handleSave = () => {
+    if (!validate()) return;
     onSelectKasus(kelompok.id, selectedCaseId);
     onOpenChange(false);
   };
@@ -90,18 +105,25 @@ export function GroupKasusPickerModal({
         </DialogHeader>
 
         {/* Body: Case Cards */}
-        <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-3">
+        <div
+          role="group"
+          aria-label="Pilihan kasus kelompok"
+          aria-describedby={choiceProps["aria-describedby"]}
+          aria-invalid={choiceProps["aria-invalid"]}
+          tabIndex={-1}
+          className="flex-1 overflow-y-auto p-5 flex flex-col gap-3"
+        >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {availableKasus.map((kasus) => {
-              const isAssignedToOther =
-                !allowSharedKasus &&
-                assignedOtherCaseIds.has(kasus.id) &&
-                kasus.id !== kelompok.kasus_id;
+              const isAssignedToOther = !allowSharedKasus && assignedOtherCaseIds.has(kasus.id);
               const isSelected = selectedCaseId === kasus.id;
               const totalPasien = kasus.pasien_ids?.length || 0;
 
               return (
-                <div
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  disabled={isAssignedToOther}
                   key={kasus.id}
                   onClick={() => {
                     if (!isAssignedToOther) {
@@ -109,6 +131,7 @@ export function GroupKasusPickerModal({
                     }
                   }}
                   className={cn(
+                    "text-left",
                     "flex flex-col justify-between rounded-xl border p-3.5 transition-all shadow-2xs select-none",
                     isAssignedToOther
                       ? "opacity-50 border-border/50 bg-muted/40 cursor-not-allowed"
@@ -118,13 +141,13 @@ export function GroupKasusPickerModal({
                       : !isAssignedToOther && "border-border/80 bg-card hover:border-border hover:bg-muted/30",
                   )}
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
+                  <span>
+                    <span className="flex items-start justify-between gap-2">
                       <Badge variant="outline" className="font-mono text-[10px] bg-background">
                         {kasus.id}
                       </Badge>
 
-                      <div
+                      <span
                         className={cn(
                           "flex size-4.5 shrink-0 items-center justify-center rounded-md border transition-all",
                           isSelected
@@ -133,38 +156,40 @@ export function GroupKasusPickerModal({
                         )}
                       >
                         {isSelected && <Check className="size-3 stroke-[3]" />}
-                      </div>
-                    </div>
+                      </span>
+                    </span>
 
-                    <div className="my-2 flex flex-col gap-1">
-                      <h4 className="font-bold text-xs text-foreground leading-snug">
+                    <span className="my-2 flex flex-col gap-1">
+                      <span className="font-bold text-xs text-foreground leading-snug">
                         {kasus.nama}
-                      </h4>
-                      <p className="line-clamp-2 text-[11px] text-muted-foreground leading-relaxed">
+                      </span>
+                      <span className="line-clamp-2 text-[11px] text-muted-foreground leading-relaxed">
                         {kasus.deskripsi}
-                      </p>
-                    </div>
-                  </div>
+                      </span>
+                    </span>
+                  </span>
 
-                  <div className="border-t border-border/40 pt-2 flex items-center justify-between text-[10px] text-muted-foreground">
+                  <span className="border-t border-border/40 pt-2 flex items-center justify-between text-[10px] text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <Users className="size-3" /> {totalPasien} Pasien
                     </span>
                     <span className="flex items-center gap-1 font-semibold text-primary">
                       <Layers className="size-3" /> 5 Stase Ujian
                     </span>
-                  </div>
+                  </span>
 
                   {isAssignedToOther && (
-                    <div className="mt-2 rounded bg-destructive/10 px-2 py-1 text-[10px] text-destructive font-medium">
+                    <span className="mt-2 rounded bg-destructive/10 px-2 py-1 text-[10px] text-destructive font-medium">
                       Sudah dipakai kelompok lain (Mode Eksklusif)
-                    </div>
+                    </span>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>
         </div>
+
+        {error("selection", "px-5 pb-3 text-xs")}
 
         {/* Footer */}
         <DialogFooter className="m-0 flex flex-row items-center justify-between border-t bg-card px-5 py-4 shrink-0">
@@ -196,7 +221,6 @@ export function GroupKasusPickerModal({
               type="button"
               size="sm"
               onClick={handleSave}
-              disabled={!selectedCaseId}
               className="h-8 text-xs font-semibold gap-1.5"
             >
               <CheckCircle2 className="size-3.5" />

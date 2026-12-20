@@ -10,7 +10,10 @@ import {
 } from "@/lib/preferences/preferences-config";
 
 const getValueFromCookieServer = createServerFn({ method: "GET" })
-  .validator((key: string) => key)
+  .validator((key: string) => {
+    if (key !== "mail_panel_layout") throw new Error("Cookie tidak tersedia.");
+    return key;
+  })
   .handler(({ data: key }) => getCookie(key));
 
 export async function getValueFromCookie(key: string): Promise<string | undefined> {
@@ -27,7 +30,10 @@ type SetCookieInput = {
 };
 
 const setValueToCookieServer = createServerFn({ method: "POST" })
-  .validator((data: SetCookieInput) => data)
+  .validator((data: SetCookieInput) => {
+    if (!Object.hasOwn(PREFERENCE_REGISTRY, data.key)) throw new Error("Cookie preferensi tidak tersedia.");
+    return data;
+  })
   .handler(({ data }) => {
     setCookie(data.key, data.value, {
       path: data.options.path ?? "/",

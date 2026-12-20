@@ -1,11 +1,10 @@
 /**
  * Reusable HTTP API Client
  * 
- * Generic fetch wrapper dengan penanganan header otomatis,
- * injeksi Bearer Token, parsing JSON, dan standardisasi ApiResponse<T>.
+ * Klien untuk rute backend same-origin dan respons API Larasati.
  */
 
-import { buildApiUrl, getAuthToken } from "./api-helper";
+import { PRODUCT_SESSION_EXPIRED } from "@/lib/product-session";
 import { useErrorAlertStore } from "@/stores/error-alert-store";
 
 export interface ApiResponse<T = unknown> {
@@ -16,7 +15,6 @@ export interface ApiResponse<T = unknown> {
 
 export interface RequestOptions extends RequestInit {
   queryParams?: Record<string, string | number | boolean | null | undefined>;
-  requiresAuth?: boolean;
   suppressGlobalErrorModal?: boolean;
   errorTitle?: string;
 }
@@ -40,28 +38,17 @@ export async function request<T>(
   endpoint: string,
   options: RequestOptions = {}
 ): Promise<ApiResponse<T>> {
-  const {
-    queryParams,
-    requiresAuth = true,
-    headers: customHeaders = {},
-    ...fetchOptions
-  } = options;
-
-  const url = buildApiUrl(endpoint, queryParams);
-
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    ...(fetchOptions.body && !(fetchOptions.body instanceof FormData)
-      ? { "Content-Type": "application/json" }
-      : {}),
-    ...(customHeaders as Record<string, string>),
-  };
-
-  if (requiresAuth) {
-    const token = getAuthToken();
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
+  const { queryParams, headers: customHeaders, suppressGlobalErrorModal, errorTitle, ...fetchOptions } = options;
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(queryParams || {})) {
+    if (value !== undefined && value !== null && value !== "") query.set(name, String(value));
+  }
+  const pathname = "/api/backend/" + endpoint.replace(/^\/+/, "");
+  const url = pathname + (query.size > 0 ? "?" + query.toString() : "");
+  const headers = new Headers(customHeaders);
+  headers.set("accept", "application/json");
+  if (fetchOptions.body && !(fetchOptions.body instanceof FormData)) {
+    headers.set("content-type", "application/json");
   }
 
   try {
@@ -137,10 +124,11 @@ export async function request<T>(
             0
           );
 
-    // Tampilkan modal alert secara otomatis ke seluruh modul jika tidak disupress
-    if (!options.suppressGlobalErrorModal) {
+    if (apiError.statusCode === 401 && typeof window !== "undefined") {
+      window.dispatchEvent(new Event(PRODUCT_SESSION_EXPIRED));
+    } else if (!suppressGlobalErrorModal) {
       useErrorAlertStore.getState().showError(
-        options.errorTitle || "Peringatan Sistem",
+        errorTitle || "Peringatan Sistem",
         apiError.message,
         apiError.statusCode || undefined
       );

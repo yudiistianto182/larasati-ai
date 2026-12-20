@@ -13,8 +13,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { integerError, requiredText, useFieldValidation } from "@/hooks/use-field-validation";
 import { type ContestRow } from "../-components/data";
 import { ContestStepsNav, type Step } from "./-components/contest-steps-nav";
 import { ContestInfoPanel } from "./-components/contest-info-panel";
@@ -47,6 +48,10 @@ function Page() {
   const [isAddStepOpen, setIsAddStepOpen] = React.useState(false);
   const [newStepTitle, setNewStepTitle] = React.useState("");
   const [newStepDuration, setNewStepDuration] = React.useState("");
+  const stepForm = useFieldValidation({
+    title: requiredText(newStepTitle, "Nama pos"),
+    duration: integerError(newStepDuration ? Number(newStepDuration) : Number.NaN, "Durasi", 1, 120),
+  });
 
   const [contest, setContest] = React.useState<ContestRow | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -58,11 +63,11 @@ function Page() {
         if (res.status && res.data) {
           setContest({
             contest_id: res.data.contest_id,
-            contest_name: res.data.contest_name,
-            contest_periode_id: res.data.contest_periode_id,
+            contest_name: res.data.contest_name ?? "",
+            contest_periode_id: Number(res.data.contest_periode_id),
             contest_datestart: res.data.contest_datestart,
             contest_dateend: res.data.contest_dateend,
-            contest_desc: res.data.contest_desc,
+            contest_desc: res.data.contest_desc ?? "",
             contest_datestart_text: res.data.contest_datestart_text,
             contest_dateend_text: res.data.contest_dateend_text,
             scorer: res.data.scorer,
@@ -97,15 +102,14 @@ function Page() {
 
   const handleAddStepSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newStepTitle.trim()) return;
+    if (!stepForm.validate()) return;
 
     const nextId = stepsList.length + 1;
-    const durationNum = newStepDuration.trim() ? Number(newStepDuration) : undefined;
 
     const newStep: Step = {
       id: nextId,
       title: newStepTitle.trim(),
-      duration: durationNum,
+      duration: Number(newStepDuration),
     };
 
     setStepsList((prev) => [...prev, newStep]);
@@ -199,7 +203,10 @@ function Page() {
           stepsList={stepsList}
           activeStep={activeStep}
           onStepChange={setActiveStep}
-          onAddStepClick={() => setIsAddStepOpen(true)}
+          onAddStepClick={() => {
+            stepForm.reset();
+            setIsAddStepOpen(true);
+          }}
         />
 
         {/* Dynamic steps view */}
@@ -278,34 +285,41 @@ function Page() {
             <DialogDescription>Tambahkan pos ujian dinamis di akhir alur pelaksanaan lomba.</DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleAddStepSubmit} className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="step-pos-title">Nama Status Pos</Label>
+          <form noValidate onSubmit={handleAddStepSubmit} className="grid gap-4 py-4">
+            <Field data-invalid={stepForm.invalid("title")} className="gap-2">
+              <FieldLabel htmlFor="step-pos-title">Nama pos</FieldLabel>
               <Input
                 id="step-pos-title"
-                placeholder="e.g. Pos 5: Imunisasi Bayi"
+                {...stepForm.props("title")}
+                required
+                placeholder="Contoh: Imunisasi bayi"
                 value={newStepTitle}
                 onChange={(e) => setNewStepTitle(e.target.value)}
-                autoFocus
               />
-            </div>
+              {stepForm.error("title")}
+            </Field>
 
-            <div className="grid gap-2">
-              <Label htmlFor="step-pos-duration">Durasi Pos (Menit)</Label>
+            <Field data-invalid={stepForm.invalid("duration")} className="gap-2">
+              <FieldLabel htmlFor="step-pos-duration">Durasi pos (menit)</FieldLabel>
               <Input
                 id="step-pos-duration"
+                {...stepForm.props("duration")}
+                required
                 type="number"
-                placeholder="e.g. 45"
+                min={1}
+                max={120}
+                placeholder="Contoh: 45"
                 value={newStepDuration}
                 onChange={(e) => setNewStepDuration(e.target.value)}
               />
-            </div>
+              {stepForm.error("duration")}
+            </Field>
 
             <DialogFooter className="mt-2">
               <Button type="button" variant="outline" onClick={() => setIsAddStepOpen(false)}>
                 Batal
               </Button>
-              <Button type="submit" disabled={!newStepTitle.trim()}>
+              <Button type="submit">
                 Tambah
               </Button>
             </DialogFooter>

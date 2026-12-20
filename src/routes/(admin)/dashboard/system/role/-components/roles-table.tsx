@@ -88,7 +88,7 @@ export function RolesTable({
             ) : (
               <TableRow>
                 <TableCell colSpan={table.getVisibleLeafColumns().length} className="h-24 text-center">
-                  No results.
+                  Tidak ada peran yang ditemukan.
                 </TableCell>
               </TableRow>
             )}
@@ -98,15 +98,15 @@ export function RolesTable({
 
       <Separator />
 
-      <div className="flex items-center justify-between px-4">
-        <div className="flex items-center gap-4 text-muted-foreground text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4">
+        <div className="flex flex-wrap items-center gap-4 text-muted-foreground text-sm">
           <div className="flex items-center gap-2">
-            <span>Rows per page</span>
+            <span id="roles-page-size-label">Baris per halaman</span>
             <Select
               value={`${table.state.pagination.pageSize}`}
               onValueChange={(value) => table.setPageSize(Number(value))}
             >
-              <SelectTrigger size="sm" className="w-20" id="roles-rows-per-page">
+              <SelectTrigger size="sm" className="w-20" aria-labelledby="roles-page-size-label">
                 <SelectValue placeholder={rowsPerPage} />
               </SelectTrigger>
               <SelectContent side="top">
@@ -121,14 +121,15 @@ export function RolesTable({
             </Select>
           </div>
           <span>
-            Page {currentPage} of {pageCount}
+            Halaman {currentPage} dari {pageCount}
           </span>
         </div>
 
-        <Pagination className="mx-0 w-auto justify-start md:justify-end">
+        <Pagination aria-label="Halaman daftar peran" className="mx-0 w-auto justify-start md:justify-end">
           <PaginationContent>
             <PaginationItem>
               <PaginationPrevious
+                aria-label="Halaman sebelumnya"
                 href="#"
                 text=""
                 className={!table.getCanPreviousPage() ? "pointer-events-none opacity-50" : undefined}
@@ -146,6 +147,7 @@ export function RolesTable({
             {pageNumbers.map((pageNumber) => (
               <PaginationItem key={`page-${pageNumber}`}>
                 <PaginationLink
+                  aria-label={`Halaman ${pageNumber}`}
                   href="#"
                   isActive={table.state.pagination.pageIndex === pageNumber - 1}
                   onClick={(event) => {
@@ -164,6 +166,7 @@ export function RolesTable({
             ) : null}
             <PaginationItem>
               <PaginationNext
+                aria-label="Halaman berikutnya"
                 href="#"
                 text=""
                 className={!table.getCanNextPage() ? "pointer-events-none opacity-50" : undefined}

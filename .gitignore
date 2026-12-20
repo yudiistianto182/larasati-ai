@@ -17,6 +17,8 @@ todos.json
 /test*
 /docs*
 note*
+.agents/
+skills-lock.json
 
 # Playwright
 /test-results/

@@ -144,7 +144,7 @@ export function mapApiDetailToKasus(detail: DataCaseDetail): Kasus {
             id: t.casequestiatrigger_id ? String(t.casequestiatrigger_id) : `trg-1-${idx}`,
             konteks: t.casequestiatrigger_name || "",
             keyword: t.casequestiatrigger_key || "",
-            skor: parseFloat(String(t.casequestiatrigger_score || 0)) || 10,
+            skor: Number(t.casequestiatrigger_score ?? 10),
             jawaban_cadangan: t.casequestiatrigger_response || "",
           }))
           : baseDefaults.stase1.triggers,
@@ -171,7 +171,7 @@ export function mapApiDetailToKasus(detail: DataCaseDetail): Kasus {
             id: m.casequestmc_id ? String(m.casequestmc_id) : `mc-${idx}`,
             nama_jawaban: m.casequestmc_name || "",
             syarat_id: m.casequestmc_required_id ? String(m.casequestmc_required_id) : "tanpa_syarat",
-            skor: parseFloat(String(m.casequestmc_score || 0)) || 15,
+            skor: Number(m.casequestmc_score ?? 15),
           }))
           : baseDefaults.stase2.faktor_risiko,
       };
@@ -197,7 +197,7 @@ export function mapApiDetailToKasus(detail: DataCaseDetail): Kasus {
             id: o.casequestos_id ? String(o.casequestos_id) : `os-${idx}`,
             nama_langkah: o.casequestos_name || "",
             order: o.casequestos_order || idx + 1,
-            skor: parseFloat(String(o.casequestos_score || 0)) || 10,
+            skor: Number(o.casequestos_score ?? 10),
           }))
           : baseDefaults.stase3.langkah_prosedur,
       };
@@ -268,7 +268,7 @@ export function mapApiDetailToKasus(detail: DataCaseDetail): Kasus {
             id: t.casequestiatrigger_id ? String(t.casequestiatrigger_id) : `trg-5-${idx}`,
             konteks: t.casequestiatrigger_name || "",
             keyword: t.casequestiatrigger_key || "",
-            skor: parseFloat(String(t.casequestiatrigger_score || 0)) || 10,
+            skor: Number(t.casequestiatrigger_score ?? 10),
             jawaban_cadangan: t.casequestiatrigger_response || "",
           }))
           : baseDefaults.stase5.triggers,
@@ -353,7 +353,7 @@ export function buildCaseFormData(
     fd.append(`quest[0][trigger][${tIdx}][name]`, trg.konteks || `Trigger ${tIdx + 1}`);
     fd.append(`quest[0][trigger][${tIdx}][key]`, trg.keyword || "-");
     fd.append(`quest[0][trigger][${tIdx}][response]`, trg.jawaban_cadangan || "-");
-    fd.append(`quest[0][trigger][${tIdx}][score]`, String(trg.skor || 10));
+    fd.append(`quest[0][trigger][${tIdx}][score]`, String(trg.skor ?? 10));
   });
 
   // --- Pos 2: Faktor Risiko (method_id: 2) ---
@@ -381,7 +381,7 @@ export function buildCaseFormData(
   stase.stase3.langkah_prosedur.forEach((step, sIdx) => {
     fd.append(`quest[2][os][${sIdx}][name]`, step.nama_langkah || "-");
     fd.append(`quest[2][os][${sIdx}][order]`, String(step.order || sIdx + 1));
-    fd.append(`quest[2][os][${sIdx}][score]`, String(step.skor || 10));
+    fd.append(`quest[2][os][${sIdx}][score]`, String(step.skor ?? 10));
   });
 
   // --- Pos 4: Interpretasi Visual (method_id: 4) ---
@@ -435,7 +435,7 @@ export function buildCaseFormData(
     fd.append(`quest[4][trigger][${tIdx}][name]`, trg.konteks || `Trigger ${tIdx + 1}`);
     fd.append(`quest[4][trigger][${tIdx}][key]`, trg.keyword || "-");
     fd.append(`quest[4][trigger][${tIdx}][response]`, trg.jawaban_cadangan || "-");
-    fd.append(`quest[4][trigger][${tIdx}][score]`, String(trg.skor || 10));
+    fd.append(`quest[4][trigger][${tIdx}][score]`, String(trg.skor ?? 10));
   });
 
   // --- Pos 6: Perekam Nilai (method_id: 5) ---

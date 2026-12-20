@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import type { FieldValidation } from "@/hooks/use-field-validation";
 import { cn } from "@/lib/utils";
 import type { KelompokLomba } from "@/stores/contest-store";
 import { useContestStore } from "@/stores/contest-store";
@@ -27,6 +28,7 @@ import { GroupKasusPickerModal } from "./group-kasus-picker-modal";
 import { MysteryRevealModal } from "./mystery-reveal-modal";
 
 interface Step4TautkanKasusProps {
+  form: FieldValidation;
   selectedKasusIds: string[];
   kelompokList: KelompokLomba[];
   allowSharedKasus: boolean;
@@ -35,6 +37,7 @@ interface Step4TautkanKasusProps {
 }
 
 export function Step4TautkanKasus({
+  form,
   selectedKasusIds,
   kelompokList,
   allowSharedKasus,
@@ -55,7 +58,7 @@ export function Step4TautkanKasus({
       const kNum = extractNumericCaseId(k.id);
       return selectedKasusIds.some((sId) => sId === k.id || extractNumericCaseId(sId) === kNum);
     });
-    return matched.length > 0 ? matched : kasusList;
+    return matched;
   }, [kasusList, selectedKasusIds]);
 
   // Valid case ID pool
@@ -66,12 +69,12 @@ export function Step4TautkanKasus({
   // Case lookup map
   const kasusMap = React.useMemo(() => {
     const map = new Map<string, (typeof kasusList)[0]>();
-    kasusList.forEach((k) => {
+    availableKasus.forEach((k) => {
       map.set(k.id, k);
       map.set(extractNumericCaseId(k.id), k);
     });
     return map;
-  }, [kasusList]);
+  }, [availableKasus]);
 
   // Student lookup map
   const studentMap = React.useMemo(() => {
@@ -108,7 +111,6 @@ export function Step4TautkanKasus({
     );
   };
 
-  // Shuffle / Acak Kasus ke Seluruh Kelompok (Dijamin Semua Kelompok Langsung Dapat Kasus)
   const handleShuffleKasus = () => {
     if (validKasusPool.length === 0 || kelompokList.length === 0) return;
 
@@ -132,14 +134,10 @@ export function Step4TautkanKasus({
         [shuffledCases[i], shuffledCases[j]] = [shuffledCases[j], shuffledCases[i]];
       }
 
-      // Bagikan ke setiap kelompok secara adil tanpa ada yang tertinggal
-      const updated = kelompokList.map((k, index) => {
-        const assignedCaseId = shuffledCases[index % shuffledCases.length];
-        return {
-          ...k,
-          kasus_id: assignedCaseId,
-        };
-      });
+      const updated = kelompokList.map((group, index) => ({
+        ...group,
+        kasus_id: shuffledCases[index],
+      }));
       onKelompokListChange(updated);
     }
   };
@@ -149,13 +147,17 @@ export function Step4TautkanKasus({
     const assignedSet = new Set<string>();
     kelompokList.forEach((k) => {
       if (k.id !== currentKelompokId && k.kasus_id) {
-        assignedSet.add(k.kasus_id);
+        assignedSet.add(`KSS-${extractNumericCaseId(k.kasus_id)}`);
       }
     });
     return assignedSet;
   };
 
-  const allKelompokAssigned = kelompokList.every((k) => !!k.kasus_id);
+  const validAssignments = kelompokList.filter((group) => group.kasus_id && kasusMap.has(group.kasus_id));
+  const assignedCount = allowSharedKasus
+    ? validAssignments.length
+    : new Set(validAssignments.map((group) => kasusMap.get(group.kasus_id ?? "")?.id)).size;
+  const allKelompokAssigned = assignedCount === kelompokList.length;
   const totalStudents = kelompokList.reduce((acc, k) => acc + (k.mahasiswa_ids?.length || 0), 0);
 
   return (
@@ -283,6 +285,12 @@ export function Step4TautkanKasus({
         </div>
       </div>
 
+      {!allowSharedKasus && validKasusPool.length > 0 && validKasusPool.length < kelompokList.length && (
+        <p className="font-medium text-destructive text-xs">
+          Kasus belum cukup untuk setiap kelompok. Tambahkan kasus di langkah 2 atau izinkan penggunaan bersama.
+        </p>
+      )}
+
       {/* Warning if no cases selected in Step 2 */}
       {availableKasus.length === 0 && (
         <div className="flex items-center gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
@@ -300,12 +308,13 @@ export function Step4TautkanKasus({
             Daftar Kelompok & Penautan Skenario Kasus:
           </Label>
           <span className="text-[11px] text-muted-foreground">
-            {kelompokList.filter((k) => !!k.kasus_id).length} dari {kelompokList.length} kelompok telah tertaut
+            {assignedCount} dari {kelompokList.length} kelompok telah tertaut
           </span>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {kelompokList.map((kel, index) => {
+            const caseKey = `case-${kel.id}`;
             const assignedCase = kel.kasus_id ? kasusMap.get(kel.kasus_id) : undefined;
             const ketuaStudent = kel.ketua_mhs_id ? studentMap.get(kel.ketua_mhs_id) : undefined;
 
@@ -380,6 +389,8 @@ export function Step4TautkanKasus({
                     type="button"
                     variant={assignedCase ? "outline" : "default"}
                     size="sm"
+                    {...form.props(caseKey)}
+                    aria-label={`Pilih kasus untuk ${kel.nama}`}
                     onClick={() => setActivePickerKelompok(kel)}
                     className={cn(
                       "flex-1 h-7.5 text-xs font-semibold gap-1.5 shadow-2xs",
@@ -403,6 +414,7 @@ export function Step4TautkanKasus({
                     </Button>
                   )}
                 </div>
+                {form.error(caseKey, "mt-2 text-xs")}
               </div>
             );
           })}
@@ -430,7 +442,7 @@ export function Step4TautkanKasus({
           <div className="flex flex-col p-2 rounded-lg bg-background border">
             <span className="text-[10px] text-muted-foreground">Status Penautan</span>
             <span className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-              {kelompokList.filter((k) => !!k.kasus_id).length} / {kelompokList.length} Tertaut
+              {assignedCount} / {kelompokList.length} Tertaut
             </span>
           </div>
         </div>

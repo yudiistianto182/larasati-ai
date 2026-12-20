@@ -5,14 +5,10 @@ import {
   type SortingState,
   useTable,
 } from "@tanstack/react-table";
-import { Check, Copy, Plus, Search } from "lucide-react";
+import { Eye, EyeOff, Plus, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -21,12 +17,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { emailError, newPasswordError, requiredText, useFieldValidation } from "@/hooks/use-field-validation";
 import { dataTableFeatures } from "@/lib/data-table-features";
+import { roleService, userService } from "@/services/api";
 
 import { adminRoles, type AdminUserRow } from "./data";
 import { getAdminUsersColumns } from "./users-columns";
 import { AdminUsersTable } from "./users-table";
-import { userService, roleService } from "@/services/api";
 
 export function AdminUsers() {
   // Users list state (purely from API, no fallback data)
@@ -53,11 +55,10 @@ export function AdminUsers() {
             user_name: u.user_name || "",
             user_fullname: u.user_fullname || u.user_name || "-",
             user_email: u.user_email || "-",
-            user_role_id: Number(u.user_role_id || u.role_id || 1),
+            user_role_id: Number(u.user_role_id ?? u.role_id ?? 0),
             role_name: u.role_name || u.role?.role_name || "User",
             user_is_banned: u.user_is_banned ?? 0,
             numb: u.numb ?? idx + 1,
-            user_password: "••••••••",
           }))
         );
       }
@@ -105,32 +106,36 @@ export function AdminUsers() {
   }, [fetchUsers]);
 
   // Dialog open states
-  const [isAddOpen, setIsAddOpen] = React.useState(false);
+  const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+  const [isSaving, setIsSaving] = React.useState(false);
   const [editingUser, setEditingUser] = React.useState<AdminUserRow | null>(null);
   const [deletingUser, setDeletingUser] = React.useState<AdminUserRow | null>(null);
-  const [viewingPasswordUser, setViewingPasswordUser] = React.useState<AdminUserRow | null>(null);
-  const [copied, setCopied] = React.useState(false);
 
-  // Add User Form States
-  const [addUsername, setAddUsername] = React.useState("");
-  const [addFullname, setAddFullname] = React.useState("");
-  const [addEmail, setAddEmail] = React.useState("");
-  const [addPassword, setAddPassword] = React.useState("");
-  const [addRoleId, setAddRoleId] = React.useState<number>(adminRoles[0].role_id);
-
-  // Edit User Form States
-  const [editFullname, setEditFullname] = React.useState("");
-  const [editEmail, setEditEmail] = React.useState("");
-  const [editPassword, setEditPassword] = React.useState("");
-  const [editRoleId, setEditRoleId] = React.useState<number>(adminRoles[0].role_id);
+  const [username, setUsername] = React.useState("");
+  const [fullname, setFullname] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [roleId, setRoleId] = React.useState<number | null>(null);
+  const validRole = availableRoles.some((role) => role.role_id === roleId && role.role_id > 0);
+  const taken = (field: "user_name" | "user_email", value: string) =>
+    users.some((user) =>
+      user.user_id !== editingUser?.user_id && user[field]?.toLowerCase() === value.trim().toLowerCase(),
+    );
+  const form = useFieldValidation({
+    username: editingUser
+      ? undefined
+      : requiredText(username, "Nama pengguna") ??
+        (taken("user_name", username) ? "Nama pengguna sudah digunakan." : undefined),
+    fullname: requiredText(fullname, "Nama lengkap"),
+    email: emailError(email) ?? (taken("user_email", email) ? "Email sudah digunakan." : undefined),
+    role: validRole ? undefined : "Pilih peran pengguna.",
+    password: newPasswordError(password, Boolean(editingUser)),
+  });
+  const resetForm = form.reset;
 
   const generateRandomPassword = React.useCallback(() => {
-    const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    let pass = "";
-    for (let i = 0; i < 8; i++) {
-      pass += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return pass;
+    return Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
   }, []);
 
   // TanStack table states
@@ -141,26 +146,28 @@ export function AdminUsers() {
     pageSize: 10,
   });
 
-  const handleEditTrigger = React.useCallback((user: AdminUserRow) => {
-    setEditingUser(user);
-    setEditFullname(user.user_fullname);
-    setEditEmail(user.user_email);
-    setEditRoleId(user.user_role_id);
-    setEditPassword(user.user_password || "");
-  }, []);
+  const openUserForm = React.useCallback(
+    (user: AdminUserRow | null) => {
+      resetForm();
+      setShowPassword(false);
+      setEditingUser(user);
+      setUsername(user?.user_name ?? "");
+      setFullname(user?.user_fullname ?? "");
+      setEmail(user?.user_email === "-" ? "" : (user?.user_email ?? ""));
+      setRoleId(user?.user_role_id ?? null);
+      setPassword("");
+      setIsDialogOpen(true);
+    },
+    [resetForm],
+  );
 
   const handleDeleteTrigger = React.useCallback((user: AdminUserRow) => {
     setDeletingUser(user);
   }, []);
 
-  const handleViewPasswordTrigger = React.useCallback((user: AdminUserRow) => {
-    setViewingPasswordUser(user);
-    setCopied(false);
-  }, []);
-
   const columns = React.useMemo(
-    () => getAdminUsersColumns(handleEditTrigger, handleDeleteTrigger, handleViewPasswordTrigger),
-    [handleEditTrigger, handleDeleteTrigger, handleViewPasswordTrigger]
+    () => getAdminUsersColumns(openUserForm, handleDeleteTrigger),
+    [openUserForm, handleDeleteTrigger]
   );
 
   const table = useTable({
@@ -181,51 +188,32 @@ export function AdminUsers() {
 
   const searchQuery = (table.getColumn("user_identity")?.getFilterValue() as string | undefined) ?? "";
 
-  const handleAddUserSubmit = async (e: React.FormEvent) => {
+  const handleUserSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addUsername.trim() || !addFullname.trim() || !addEmail.trim() || !addPassword.trim()) return;
+    if (isSaving || !form.validate() || roleId === null) return;
 
+    setIsSaving(true);
     try {
-      await userService.create({
-        user_name: addUsername.trim(),
-        user_fullname: addFullname.trim(),
-        user_email: addEmail.trim(),
-        user_password: addPassword.trim(),
-        user_role_id: String(addRoleId),
-        user_is_banned: "0",
-      });
+      const payload = {
+        user_name: editingUser ? editingUser.user_name : username.trim(),
+        user_fullname: fullname.trim(),
+        user_email: email.trim(),
+        user_role_id: String(roleId),
+        user_is_banned: String(editingUser?.user_is_banned ?? 0),
+        ...(password && { user_password: password }),
+      };
+      if (editingUser) {
+        await userService.update(editingUser.user_id, payload);
+      } else {
+        await userService.create(payload);
+      }
       await fetchUsers();
-
-      setIsAddOpen(false);
-
-      // Reset Form
-      setAddUsername("");
-      setAddFullname("");
-      setAddEmail("");
-      setAddPassword("");
-      setAddRoleId(availableRoles[0]?.role_id || 1);
+      setIsDialogOpen(false);
+      setPassword("");
     } catch (err) {
-      console.error("[Users] Gagal menambahkan user:", err);
-    }
-  };
-
-  const handleEditUserSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingUser || !editFullname.trim() || !editEmail.trim() || !editPassword.trim()) return;
-
-    try {
-      await userService.update(editingUser.user_id, {
-        user_name: editingUser.user_name,
-        user_fullname: editFullname.trim(),
-        user_email: editEmail.trim(),
-        user_password: editPassword.trim(),
-        user_role_id: String(editRoleId),
-        user_is_banned: String(editingUser.user_is_banned ?? "0"),
-      });
-      await fetchUsers();
-      setEditingUser(null);
-    } catch (err) {
-      console.error("[Users] Gagal mengupdate user:", err);
+      console.error("[Users] Gagal menyimpan pengguna:", err);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -250,9 +238,9 @@ export function AdminUsers() {
     <div className="flex flex-col gap-4 md:gap-6">
       <Card>
         <CardHeader className="border-b has-data-[slot=card-action]:grid-cols-1 md:has-data-[slot=card-action]:grid-cols-[1fr_auto]">
-          <CardTitle className="text-xl leading-none">Users</CardTitle>
+          <CardTitle className="text-xl leading-none">Pengguna</CardTitle>
           <CardDescription className="max-w-sm leading-snug">
-            Manage your organization members and their access.
+            Kelola akun pengguna dan peran mereka dalam lomba.
           </CardDescription>
           <CardAction className="col-start-1 row-start-auto flex w-full flex-wrap justify-start gap-2 justify-self-stretch md:col-start-2 md:row-span-2 md:row-start-1 md:w-auto md:flex-nowrap md:justify-end md:justify-self-end">
             <InputGroup className="h-7 w-full md:w-64">
@@ -261,7 +249,8 @@ export function AdminUsers() {
               </InputGroupAddon>
               <InputGroupInput
                 className="h-7"
-                placeholder="Search users..."
+                aria-label="Cari pengguna"
+                placeholder="Cari pengguna…"
                 value={searchQuery}
                 onChange={(event) => {
                   table.getColumn("user_identity")?.setFilterValue(event.target.value || undefined);
@@ -269,8 +258,8 @@ export function AdminUsers() {
                 }}
               />
             </InputGroup>
-            <Button size="sm" onClick={() => setIsAddOpen(true)}>
-              <Plus /> Tambah User
+            <Button size="sm" onClick={() => openUserForm(null)}>
+              <Plus data-icon="inline-start" /> Tambah Pengguna
             </Button>
           </CardAction>
         </CardHeader>
@@ -279,198 +268,119 @@ export function AdminUsers() {
         </CardContent>
       </Card>
 
-      {/* Add User Modal */}
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+      <Dialog open={isDialogOpen} onOpenChange={(open) => !isSaving && setIsDialogOpen(open)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Tambah User</DialogTitle>
-            <DialogDescription>Create a new user account for the midwife system.</DialogDescription>
+            <DialogTitle>{editingUser ? "Ubah Pengguna" : "Tambah Pengguna"}</DialogTitle>
+            <DialogDescription>
+              {editingUser ? "Perbarui data dan peran pengguna." : "Isi semua kolom untuk membuat akun pengguna."}
+            </DialogDescription>
           </DialogHeader>
-
-          <form onSubmit={handleAddUserSubmit} className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="add-username">Username</Label>
-              <Input
-                id="add-username"
-                placeholder="e.g. janesmith"
-                value={addUsername}
-                onChange={(e) => setAddUsername(e.target.value)}
-                autoFocus
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="add-fullname">Full Name</Label>
-              <Input
-                id="add-fullname"
-                placeholder="e.g. Jane Smith"
-                value={addFullname}
-                onChange={(e) => setAddFullname(e.target.value)}
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="add-email">Email</Label>
-              <Input
-                id="add-email"
-                type="email"
-                placeholder="e.g. jane.smith@gmail.com"
-                value={addEmail}
-                onChange={(e) => setAddEmail(e.target.value)}
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="add-role">Role</Label>
-              <Select
-                items={roleSelectItems}
-                value={String(addRoleId)}
-                onValueChange={(val) => setAddRoleId(Number(val))}
-              >
-                <SelectTrigger id="add-role" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent side="bottom">
-                  <SelectGroup>
-                    {availableRoles.map((role) => (
-                      <SelectItem key={role.role_id} value={String(role.role_id)}>
-                        {role.role_name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="add-password">Password</Label>
-              <div className="flex gap-2">
+          <form noValidate onSubmit={handleUserSubmit} className="flex flex-col gap-4">
+            <FieldGroup className="gap-4">
+              <Field data-invalid={form.invalid("username")} data-disabled={Boolean(editingUser)}>
+                <FieldLabel htmlFor="user-name">Nama pengguna</FieldLabel>
                 <Input
-                  id="add-password"
-                  placeholder="Input or generate password"
-                  value={addPassword}
-                  onChange={(e) => setAddPassword(e.target.value)}
-                  className="flex-1"
+                  {...form.props("username")}
+                  id="user-name"
+                  maxLength={100}
+                  placeholder="siti.rahma"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  disabled={Boolean(editingUser)}
+                  required={!editingUser}
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setAddPassword(generateRandomPassword())}
+                {form.error("username")}
+              </Field>
+              <Field data-invalid={form.invalid("fullname")}>
+                <FieldLabel htmlFor="user-fullname">Nama lengkap</FieldLabel>
+                <Input
+                  {...form.props("fullname")}
+                  id="user-fullname"
+                  maxLength={150}
+                  placeholder="Siti Rahma"
+                  value={fullname}
+                  onChange={(event) => setFullname(event.target.value)}
+                  required
+                />
+                {form.error("fullname")}
+              </Field>
+              <Field data-invalid={form.invalid("email")}>
+                <FieldLabel htmlFor="user-email">Email</FieldLabel>
+                <Input
+                  {...form.props("email")}
+                  id="user-email"
+                  type="email"
+                  placeholder="siti.rahma@example.com"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
+                {form.error("email")}
+              </Field>
+              <Field data-invalid={form.invalid("role")}>
+                <FieldLabel htmlFor="user-role">Peran</FieldLabel>
+                <Select
+                  items={roleSelectItems}
+                  value={validRole ? String(roleId) : null}
+                  onValueChange={(value) => setRoleId(value === null ? null : Number(value))}
+                  required
                 >
-                  Acak
-                </Button>
-              </div>
-            </div>
-
-            <DialogFooter className="mt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setIsAddOpen(false);
-                  setAddUsername("");
-                  setAddFullname("");
-                  setAddEmail("");
-                  setAddPassword("");
-                  setAddRoleId(adminRoles[0].role_id);
-                }}
-              >
+                  <SelectTrigger {...form.props("role")} id="user-role" className="w-full">
+                    <SelectValue placeholder="Pilih peran" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {roleSelectItems.map((role) => (
+                        <SelectItem key={role.value} value={role.value}>
+                          {role.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                {form.error("role")}
+              </Field>
+              <Field data-invalid={form.invalid("password")}>
+                <FieldLabel htmlFor="user-password">
+                  {editingUser ? "Kata sandi baru (opsional)" : "Kata sandi"}
+                </FieldLabel>
+                <InputGroup>
+                  <InputGroupInput
+                    {...form.props("password")}
+                    id="user-password"
+                    type={showPassword ? "text" : "password"}
+                    minLength={8}
+                    maxLength={128}
+                    autoComplete="new-password"
+                    placeholder={editingUser ? "Kosongkan jika tidak diubah" : "Masukkan kata sandi"}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required={!editingUser}
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      type="button"
+                      size="icon-xs"
+                      aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                      onClick={() => setShowPassword((visible) => !visible)}
+                    >
+                      {showPassword ? <EyeOff /> : <Eye />}
+                    </InputGroupButton>
+                    <InputGroupButton type="button" onClick={() => setPassword(generateRandomPassword())}>
+                      Acak
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                </InputGroup>
+                {form.error("password")}
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={isSaving} onClick={() => setIsDialogOpen(false)}>
                 Batal
               </Button>
-              <Button
-                type="submit"
-                disabled={!addUsername.trim() || !addFullname.trim() || !addEmail.trim() || !addPassword.trim()}
-              >
-                Simpan
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit User Modal */}
-      <Dialog open={editingUser !== null} onOpenChange={(open) => !open && setEditingUser(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Ubah User</DialogTitle>
-            <DialogDescription>Modify user account details and role permissions.</DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleEditUserSubmit} className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="edit-username">Username</Label>
-              <Input id="edit-username" value={editingUser?.user_name || ""} disabled />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="edit-fullname">Full Name</Label>
-              <Input
-                id="edit-fullname"
-                placeholder="e.g. Jane Smith"
-                value={editFullname}
-                onChange={(e) => setEditFullname(e.target.value)}
-                autoFocus
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="edit-email">Email</Label>
-              <Input
-                id="edit-email"
-                type="email"
-                placeholder="e.g. jane.smith@gmail.com"
-                value={editEmail}
-                onChange={(e) => setEditEmail(e.target.value)}
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="edit-role">Role</Label>
-              <Select
-                items={roleSelectItems}
-                value={String(editRoleId)}
-                onValueChange={(val) => setEditRoleId(Number(val))}
-              >
-                <SelectTrigger id="edit-role" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent side="bottom">
-                  <SelectGroup>
-                    {availableRoles.map((role) => (
-                      <SelectItem key={role.role_id} value={String(role.role_id)}>
-                        {role.role_name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="edit-password">Password</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="edit-password"
-                  placeholder="Input or generate password"
-                  value={editPassword}
-                  onChange={(e) => setEditPassword(e.target.value)}
-                  className="flex-1"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setEditPassword(generateRandomPassword())}
-                >
-                  Acak
-                </Button>
-              </div>
-            </div>
-
-            <DialogFooter className="mt-2">
-              <Button type="button" variant="outline" onClick={() => setEditingUser(null)}>
-                Batal
-              </Button>
-              <Button type="submit" disabled={!editFullname.trim() || !editEmail.trim() || !editPassword.trim()}>
+              <Button type="submit" disabled={isSaving}>
+                {isSaving && <Spinner data-icon="inline-start" />}
                 Simpan
               </Button>
             </DialogFooter>
@@ -482,9 +392,9 @@ export function AdminUsers() {
       <Dialog open={deletingUser !== null} onOpenChange={(open) => !open && setDeletingUser(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Hapus User</DialogTitle>
+            <DialogTitle>Hapus Pengguna</DialogTitle>
             <DialogDescription>
-              Apakah Anda yakin ingin menghapus user <strong>{deletingUser?.user_name}</strong>? Tindakan ini tidak dapat dibatalkan.
+              Apakah Anda yakin ingin menghapus pengguna <strong>{deletingUser?.user_name}</strong>? Tindakan ini tidak dapat dibatalkan.
             </DialogDescription>
           </DialogHeader>
 
@@ -494,51 +404,6 @@ export function AdminUsers() {
             </Button>
             <Button type="button" variant="destructive" onClick={confirmDeleteUser}>
               Ya, Hapus
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* View Password Modal */}
-      <Dialog open={viewingPasswordUser !== null} onOpenChange={(open) => !open && setViewingPasswordUser(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Detail Password</DialogTitle>
-            <DialogDescription>
-              Plain text password untuk user <strong>{viewingPasswordUser?.user_name}</strong>.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="flex flex-col gap-3 py-4">
-            <div className="flex items-center justify-between rounded-md border bg-muted/30 p-3">
-              <span className="font-mono text-base select-all tracking-wider text-foreground">
-                {viewingPasswordUser?.user_password || "(tidak ada password)"}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                onClick={() => {
-                  if (viewingPasswordUser?.user_password) {
-                    navigator.clipboard.writeText(viewingPasswordUser.user_password);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1500);
-                  }
-                }}
-              >
-                {copied ? <Check className="size-4 text-emerald-500" /> : <Copy className="size-4" />}
-              </Button>
-            </div>
-            {copied && (
-              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                Sudah dicopy!
-              </span>
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button type="button" onClick={() => setViewingPasswordUser(null)}>
-              Tutup
             </Button>
           </DialogFooter>
         </DialogContent>

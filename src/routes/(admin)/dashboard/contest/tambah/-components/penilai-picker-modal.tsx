@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { useFieldValidation } from "@/hooks/use-field-validation";
 import { cn } from "@/lib/utils";
 import { useContestStore } from "@/stores/contest-store";
 
@@ -39,16 +40,23 @@ export function PenilaiPickerModal({
   const [selectedIds, setSelectedIds] = React.useState<string[]>(initialSelectedIds);
   const [searchQuery, setSearchQuery] = React.useState("");
 
+  const { reset, validate, error, props } = useFieldValidation({
+    selection: selectedIds.length ? undefined : "Pilih minimal satu penilai.",
+  });
+
   // Sync state on open & fetch if empty
   React.useEffect(() => {
     if (open) {
-      setSelectedIds(initialSelectedIds);
+      reset();
+      const available = new Set(penilaiList.map((item) => item.id));
+      setSelectedIds(initialSelectedIds.filter((id) => available.has(id)));
       setSearchQuery("");
-      if (penilaiList.length === 0) {
-        fetchUsers();
-      }
     }
-  }, [open, initialSelectedIds, penilaiList.length, fetchUsers]);
+  }, [open, reset, initialSelectedIds, penilaiList]);
+
+  React.useEffect(() => {
+    if (open && !penilaiList.length) fetchUsers();
+  }, [open, penilaiList.length, fetchUsers]);
 
   const togglePenilai = (id: string) => {
     if (selectedIds.includes(id)) {
@@ -69,7 +77,10 @@ export function PenilaiPickerModal({
     });
   }, [penilaiList, searchQuery]);
 
+  const choiceProps = props("selection");
+
   const handleSave = () => {
+    if (!validate()) return;
     onConfirmSelection(selectedIds);
     onOpenChange(false);
   };
@@ -135,8 +146,20 @@ export function PenilaiPickerModal({
         </div>
 
         {/* Card Grid */}
-        <div className="flex-1 overflow-y-auto p-5">
-          {filteredPenilai.length === 0 ? (
+        <div
+          role="group"
+          aria-busy={isLoadingUsers}
+          aria-label="Pilihan penilai"
+          aria-describedby={choiceProps["aria-describedby"]}
+          aria-invalid={choiceProps["aria-invalid"]}
+          tabIndex={-1}
+          className="flex-1 overflow-y-auto p-5"
+        >
+          {isLoadingUsers ? (
+            <p role="status" className="py-8 text-center text-muted-foreground text-xs">
+              Memuat penilai…
+            </p>
+          ) : filteredPenilai.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center text-xs text-muted-foreground">
               <UserCheck className="size-8 text-muted-foreground/40 mb-2" />
               <span className="font-semibold text-foreground">Penilai tidak ditemukan</span>
@@ -150,19 +173,22 @@ export function PenilaiPickerModal({
                 const isSelected = selectedIds.includes(penilai.id);
 
                 return (
-                  <div
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
                     key={penilai.id}
                     onClick={() => togglePenilai(penilai.id)}
                     className={cn(
+                      "text-left",
                       "group relative flex flex-col justify-between rounded-xl border p-3.5 transition-all cursor-pointer select-none shadow-2xs",
                       isSelected
                         ? "border-primary bg-primary/5 ring-2 ring-primary/20"
                         : "border-border/80 bg-card hover:border-border hover:bg-muted/30",
                     )}
                   >
-                    <div>
+                    <span>
                       {/* Header: Role Badge & Checkbox */}
-                      <div className="flex items-start justify-between gap-2">
+                      <span className="flex items-start justify-between gap-2">
                         <Badge
                           variant="secondary"
                           className="min-w-0 max-w-[calc(100%-28px)] truncate text-[10px] font-semibold"
@@ -171,7 +197,7 @@ export function PenilaiPickerModal({
                           <span className="truncate">{penilai.nama}</span>
                         </Badge>
 
-                        <div
+                        <span
                           className={cn(
                             "flex size-4.5 shrink-0 items-center justify-center rounded-md border transition-all",
                             isSelected
@@ -180,15 +206,17 @@ export function PenilaiPickerModal({
                           )}
                         >
                           {isSelected && <Check className="size-3 stroke-[3]" />}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                        </span>
+                      </span>
+                    </span>
+                  </button>
                 );
               })}
             </div>
           )}
         </div>
+
+        {error("selection", "px-5 pb-3 text-xs")}
 
         {/* Footer Actions */}
         <DialogFooter className="m-0 flex flex-row items-center justify-between border-t bg-card px-5 py-4 shrink-0">

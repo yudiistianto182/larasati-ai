@@ -112,6 +112,20 @@ export function Contest() {
 
   const handleEdit = React.useCallback(
     (contest: DataContestItem) => {
+      const now = new Date();
+      const parse = (d?: string) => {
+        if (!d) return new Date();
+        const clean = d.includes("T") ? d : d.replace(" ", "T");
+        return new Date(clean);
+      };
+      const start = parse(contest.contest_datestart);
+      const end = parse(contest.contest_dateend);
+      const isOngoing = !isNaN(start.getTime()) && !isNaN(end.getTime()) && now >= start && now <= end;
+
+      if (isOngoing) {
+        return;
+      }
+
       navigate({
         to: "/dashboard/contest/tambah",
         search: { contestId: String(contest.contest_id) },

@@ -6,7 +6,8 @@ import type { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { dateRangeError, requiredText, useFieldValidation } from "@/hooks/use-field-validation";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
@@ -37,6 +38,13 @@ export function ContestInfoPanel({ contest, onUpdate }: ContestInfoPanelProps) {
     to: new Date(contest.contest_dateend),
   });
   const [isSaving, setIsSaving] = React.useState(false);
+  const [saveError, setSaveError] = React.useState("");
+  const form = useFieldValidation({
+    name: requiredText(name, "Nama lomba"),
+    desc: requiredText(desc, "Deskripsi"),
+    periode: Number.isInteger(periodeId) && periodeId > 0 ? undefined : "Pilih periode lomba.",
+    dates: dateRangeError(dates),
+  });
 
   // Load full detail from API (for scorer list)
   const [scorerList, setScorerList] = React.useState<{ contestscorer_id: number; user_fullname: string }[]>(
@@ -81,7 +89,8 @@ export function ContestInfoPanel({ contest, onUpdate }: ContestInfoPanelProps) {
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !desc.trim() || !dates?.from || !dates?.to) return;
+    if (isSaving || !form.validate() || !dates?.from || !dates.to) return;
+    setSaveError("");
 
     setIsSaving(true);
     try {
@@ -93,7 +102,8 @@ export function ContestInfoPanel({ contest, onUpdate }: ContestInfoPanelProps) {
         dateend: format(dates.to, "yyyy-MM-dd"),
       });
     } catch {
-      // Gagal update API, tetap update lokal agar tidak stuck
+      setSaveError("Perubahan belum tersimpan. Periksa data dan koneksi, lalu coba lagi.");
+      return;
     } finally {
       setIsSaving(false);
     }
@@ -157,7 +167,11 @@ export function ContestInfoPanel({ contest, onUpdate }: ContestInfoPanelProps) {
           <Button
             variant="outline"
             className="w-full mt-2"
-            onClick={() => setIsUpdateOpen(true)}
+            onClick={() => {
+              setSaveError("");
+              form.reset();
+              setIsUpdateOpen(true);
+            }}
           >
             <Edit className="size-3.5" /> Update Informasi
           </Button>
@@ -186,28 +200,33 @@ export function ContestInfoPanel({ contest, onUpdate }: ContestInfoPanelProps) {
             <DialogDescription>Perbarui nama, deskripsi, periode, atau jadwal pelaksanaan kontes ini.</DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleFormSubmit} className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="edit-info-name">Nama Kontes</Label>
+          <form noValidate onSubmit={handleFormSubmit} onChange={() => setSaveError("")} className="grid gap-4 py-4">
+            <Field data-invalid={form.invalid("name")} className="gap-2">
+              <FieldLabel htmlFor="edit-info-name">Nama Kontes</FieldLabel>
               <Input
                 id="edit-info-name"
+                {...form.props("name")}
+                required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                autoFocus
               />
-            </div>
+              {form.error("name")}
+            </Field>
 
-            <div className="grid gap-2">
-              <Label htmlFor="edit-info-desc">Deskripsi</Label>
+            <Field data-invalid={form.invalid("desc")} className="gap-2">
+              <FieldLabel htmlFor="edit-info-desc">Deskripsi</FieldLabel>
               <Input
                 id="edit-info-desc"
+                {...form.props("desc")}
+                required
                 value={desc}
                 onChange={(e) => setDesc(e.target.value)}
               />
-            </div>
+              {form.error("desc")}
+            </Field>
 
-            <div className="grid gap-2">
-              <Label htmlFor="edit-info-periode">Periode</Label>
+            <Field data-invalid={form.invalid("periode")} className="gap-2">
+              <FieldLabel htmlFor="edit-info-periode">Periode</FieldLabel>
               <Select
                 items={periodSelectItems}
                 value={String(periodeId)}
@@ -215,7 +234,7 @@ export function ContestInfoPanel({ contest, onUpdate }: ContestInfoPanelProps) {
                   if (val) setPeriodeId(Number(val));
                 }}
               >
-                <SelectTrigger id="edit-info-periode" className="w-full">
+                <SelectTrigger id="edit-info-periode" {...form.props("periode")} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent side="bottom">
@@ -228,12 +247,15 @@ export function ContestInfoPanel({ contest, onUpdate }: ContestInfoPanelProps) {
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </div>
+              {form.error("periode")}
+            </Field>
 
-            <div className="grid gap-2">
-              <Label>Jadwal Kontes (Start & End Date)</Label>
-              <DateRangePicker value={dates} onChange={setDates} />
-            </div>
+            <Field data-invalid={form.invalid("dates")} className="gap-2">
+              <FieldLabel htmlFor="edit-info-dates">Jadwal lomba</FieldLabel>
+              <DateRangePicker id="edit-info-dates" {...form.props("dates")} value={dates} onChange={setDates} />
+              {form.error("dates")}
+            </Field>
+            {saveError && <FieldError>{saveError}</FieldError>}
 
             <DialogFooter className="mt-2">
               <Button type="button" variant="outline" onClick={() => setIsUpdateOpen(false)}>
@@ -241,7 +263,7 @@ export function ContestInfoPanel({ contest, onUpdate }: ContestInfoPanelProps) {
               </Button>
               <Button
                 type="submit"
-                disabled={isSaving || !name.trim() || !desc.trim() || !dates?.from || !dates?.to}
+                disabled={isSaving}
               >
                 {isSaving ? "Menyimpan..." : "Simpan"}
               </Button>

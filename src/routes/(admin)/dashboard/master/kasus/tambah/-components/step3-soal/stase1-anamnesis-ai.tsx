@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { InteractiveAiConsultationModal } from "@/components/ai-consultation/interactive-ai-consultation-modal";
 import type { AiKeywordTrigger } from "../../../-components/data";
+import { StaseInput } from "./stase-validation";
 
 interface Stase1AnamnesisAiProps {
   aiSystemPrompt: string;
@@ -199,7 +200,9 @@ export function Stase1AnamnesisAi({
                     <Label className="text-[11px] font-semibold text-muted-foreground sm:hidden">
                       Konteks #{index + 1}
                     </Label>
-                    <Input
+                    <StaseInput
+                      field={`1-konteks-${trg.id}`}
+                      aria-label="Konteks"
                       placeholder="Konteks Pertanyaan (e.g. Riwayat HPHT)"
                       value={trg.konteks}
                       onChange={(e) => handleTriggerChange(trg.id, "konteks", e.target.value)}
@@ -211,7 +214,9 @@ export function Stase1AnamnesisAi({
                     <Label className="text-[11px] font-semibold text-muted-foreground sm:hidden">
                       Keyword Trigger
                     </Label>
-                    <Input
+                    <StaseInput
+                      field={`1-keyword-${trg.id}`}
+                      aria-label="Kata kunci"
                       placeholder="Keyword Pemantik (pisahkan koma: HPHT, haid, flek)"
                       value={trg.keyword}
                       onChange={(e) => handleTriggerChange(trg.id, "keyword", e.target.value)}
@@ -223,13 +228,15 @@ export function Stase1AnamnesisAi({
                     <Label className="text-[11px] font-semibold text-muted-foreground sm:hidden">
                       Skor
                     </Label>
-                    <Input
+                    <StaseInput
+                      field={`1-skor-${trg.id}`}
+                      aria-label="Skor"
                       type="number"
                       min={0}
                       max={100}
                       placeholder="Skor"
-                      value={trg.skor}
-                      onChange={(e) => handleTriggerChange(trg.id, "skor", Number(e.target.value) || 0)}
+                      value={Number.isFinite(trg.skor) ? trg.skor : ""}
+                      onChange={(e) => handleTriggerChange(trg.id, "skor", e.target.valueAsNumber)}
                       className="h-8 text-center text-xs font-bold"
                     />
                   </div>

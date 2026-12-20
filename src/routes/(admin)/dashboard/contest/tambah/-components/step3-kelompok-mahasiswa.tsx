@@ -10,23 +10,27 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import type { FieldValidation } from "@/hooks/use-field-validation";
 import { cn } from "@/lib/utils";
 import { type KelompokLomba, useContestStore } from "@/stores/contest-store";
 import { MahasiswaPickerModal } from "./mahasiswa-picker-modal";
 
 interface Step3KelompokMahasiswaProps {
+  form: FieldValidation;
   kelompokList: KelompokLomba[];
   onChange: (list: KelompokLomba[]) => void;
   onDeleteKelompok?: (kel: KelompokLomba) => void;
 }
 
 export function Step3KelompokMahasiswa({
+  form,
   kelompokList,
   onChange,
   onDeleteKelompok,
 }: Step3KelompokMahasiswaProps) {
-  const { mahasiswaList, fetchUsers, isLoadingUsers } = useContestStore();
+  const { mahasiswaList, fetchUsers } = useContestStore();
   const [activePickerKelompokId, setActivePickerKelompokId] = React.useState<string | null>(null);
   const [selectingKetuaForKelompokId, setSelectingKetuaForKelompokId] = React.useState<string | null>(null);
 
@@ -44,7 +48,9 @@ export function Step3KelompokMahasiswa({
   }, [mahasiswaList]);
 
   const handleAddKelompok = () => {
-    const nextIndex = kelompokList.length + 1;
+    let nextIndex = kelompokList.length + 1;
+    const names = new Set(kelompokList.map((group) => group.nama.trim().toLowerCase()));
+    while (names.has(`kelompok ${nextIndex}`)) nextIndex++;
     const newKelompok: KelompokLomba = {
       id: `kel-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       nama: `Kelompok ${nextIndex}`,
@@ -170,15 +176,19 @@ export function Step3KelompokMahasiswa({
             <Button
               type="button"
               size="sm"
+              {...form.props("teams")}
               onClick={handleAddKelompok}
               className="h-8 gap-1.5 text-xs font-semibold"
             >
               <Plus className="size-3.5" />
               <span>Tambah Kelompok Baru</span>
             </Button>
+            {form.error("teams", "mt-2 text-xs")}
           </div>
         ) : (
           kelompokList.map((kel, index) => {
+            const nameKey = `name-${kel.id}`;
+            const membersKey = `members-${kel.id}`;
             const memberCount = kel.mahasiswa_ids.length;
             const isSelectingKetua = selectingKetuaForKelompokId === kel.id;
             const ketuaStudent = kel.ketua_mhs_id ? studentMap.get(kel.ketua_mhs_id) : undefined;
@@ -199,12 +209,21 @@ export function Step3KelompokMahasiswa({
                   <Badge variant="secondary" className="font-mono text-xs font-bold shrink-0">
                     #{index + 1}
                   </Badge>
-                  <Input
-                    value={kel.nama}
-                    onChange={(e) => handleUpdateKelompokName(kel.id, e.target.value)}
-                    placeholder="Nama Kelompok..."
-                    className="h-8 text-xs font-bold bg-background"
-                  />
+                  <Field data-invalid={form.invalid(nameKey)} className="min-w-0 gap-1.5">
+                    <FieldLabel htmlFor={nameKey} className="sr-only">
+                      Nama kelompok {index + 1}
+                    </FieldLabel>
+                    <Input
+                      id={nameKey}
+                      required
+                      {...form.props(nameKey)}
+                      value={kel.nama}
+                      onChange={(event) => handleUpdateKelompokName(kel.id, event.target.value)}
+                      placeholder="Nama kelompok"
+                      className="h-8 bg-background font-bold text-xs"
+                    />
+                    {form.error(nameKey, "text-xs")}
+                  </Field>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
@@ -243,6 +262,8 @@ export function Step3KelompokMahasiswa({
                   <Button
                     type="button"
                     size="sm"
+                    {...form.props(membersKey)}
+                    aria-label={`Pilih mahasiswa untuk ${kel.nama || `kelompok ${index + 1}`}`}
                     onClick={() => {
                       setSelectingKetuaForKelompokId(null);
                       setActivePickerKelompokId(kel.id);
@@ -265,6 +286,8 @@ export function Step3KelompokMahasiswa({
                   </Button>
                 </div>
               </div>
+
+              {form.error(membersKey, "text-xs")}
 
               {/* Notice when selecting ketua */}
               {isSelectingKetua && (
@@ -327,7 +350,7 @@ export function Step3KelompokMahasiswa({
                               {student.nama}
                             </span>
                             <span className="font-mono text-[10px] text-muted-foreground leading-tight">
-                              NIM: {student.nim}
+                              Username: {student.nim}
                             </span>
                           </div>
 

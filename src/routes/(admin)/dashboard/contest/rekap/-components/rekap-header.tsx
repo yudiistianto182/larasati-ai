@@ -56,7 +56,7 @@ export function RekapHeader({
             size="sm"
             render={
               <Link
-                to="/liveview"
+                to="/admin/liveview"
                 target="_blank"
                 rel="noreferrer"
               />

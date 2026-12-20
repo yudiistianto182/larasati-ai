@@ -1,14 +1,11 @@
 /**
  * API Helper & Configuration Utilities
  * 
- * Mengelola Base URL API backend, token otentikasi Bearer,
- * dan pembentukan URL endpoint secara dinamis tanpa ketergantungan file .env statis.
+ * Membentuk URL media dari konfigurasi Larasati.
  */
 
 const STORAGE_KEYS = {
   API_BASE_URL: "app_api_base_url",
-  AUTH_TOKEN: "app_auth_token",
-  AUTH_USER: "app_auth_user",
 } as const;
 
 // Default API Base URL
@@ -45,96 +42,6 @@ export function resetApiBaseUrl(): void {
   if (typeof window !== "undefined") {
     localStorage.removeItem(STORAGE_KEYS.API_BASE_URL);
   }
-}
-
-/**
- * Mengambil token JWT Bearer dari storage
- */
-export function getAuthToken(): string | null {
-  if (typeof window !== "undefined") {
-    return localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
-  }
-  return null;
-}
-
-/**
- * Menyimpan token JWT Bearer
- */
-export function setAuthToken(token: string): void {
-  if (typeof window !== "undefined") {
-    localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, token.trim());
-  }
-}
-
-/**
- * Menghapus token JWT Bearer (Logout)
- */
-export function removeAuthToken(): void {
-  if (typeof window !== "undefined") {
-    localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
-    localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
-  }
-}
-
-/**
- * Mengambil data User yang tersimpan di storage
- */
-export function getAuthUser(): { user_id: number; user_name: string; user_email: string; role_id: number; role_name: string } | null {
-  if (typeof window !== "undefined") {
-    const raw = localStorage.getItem(STORAGE_KEYS.AUTH_USER);
-    if (raw) {
-      try {
-        return JSON.parse(raw);
-      } catch {
-        return null;
-      }
-    }
-  }
-  return null;
-}
-
-/**
- * Menyimpan data User ke storage
- */
-export function setAuthUser(user: { user_id: number; user_name: string; user_email: string; role_id: number; role_name: string }): void {
-  if (typeof window !== "undefined") {
-    localStorage.setItem(STORAGE_KEYS.AUTH_USER, JSON.stringify(user));
-  }
-}
-
-/**
- * Memeriksa apakah user yang sedang aktif memiliki akses Administrator atau Root
- */
-export function isUserAdmin(): boolean {
-  const user = getAuthUser();
-  if (!user) return false;
-  // role_id 1 = Root, role_id 2 = Administrator, atau nama role mengandung admin/root
-  if (user.role_id === 1 || user.role_id === 2) return true;
-  const lowerRole = (user.role_name || "").toLowerCase();
-  return lowerRole.includes("admin") || lowerRole.includes("root");
-}
-
-/**
- * Membentuk URL lengkap dari endpoint path dan optional query parameters
- * Contoh: buildApiUrl('/v1/sys_user', { limit: 10, page: 1 })
- */
-export function buildApiUrl(
-  path: string,
-  queryParams?: Record<string, string | number | boolean | null | undefined>
-): string {
-  const baseUrl = getApiBaseUrl();
-  const cleanPath = path.startsWith("/") ? path : `/${path}`;
-  const url = new URL(`${baseUrl}${cleanPath}`);
-
-  if (queryParams) {
-    Object.entries(queryParams).forEach(([key, val]) => {
-      if (val !== undefined && val !== null && val !== "") {
-        url.searchParams.append(key, String(val));
-      }
-    });
-  }
-
-  return url.toString();
 }
 
 /**

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { isActiveParticipant, readSystemUsers } from "@/lib/participant-accounts";
 import {
   contestService,
   contestTeamService,
@@ -80,22 +81,8 @@ export const useContestStore = create<ContestState>((set, get) => ({
     userFetchPromise = (async () => {
       try {
         const res = await userService.getAll();
-        const rawList: any[] = Array.isArray(res.data)
-          ? res.data
-          : res.data && typeof res.data === "object" && "data" in res.data && Array.isArray((res.data as any).data)
-            ? (res.data as any).data
-            : [];
-
-        // 1. Map Mahasiswa / Peserta (user_role_id === 5 atau role_name Peserta)
-        const pesertaUsers = rawList.filter(
-          (u) => Number(u.user_role_id) === 5 || u.role_name?.toLowerCase().includes("peserta"),
-        );
-        const effectivePeserta =
-          pesertaUsers.length > 0
-            ? pesertaUsers
-            : rawList.filter((u) => Number(u.user_role_id) !== 4 && Number(u.user_role_id) !== 1);
-
-        const mappedMhs: Mahasiswa[] = effectivePeserta.map((u) => ({
+        const rawList = readSystemUsers(res.data);
+        const mappedMhs: Mahasiswa[] = rawList.filter(isActiveParticipant).map((u) => ({
           id: String(u.user_id),
           nama: u.user_fullname || u.user_name || `Mahasiswa ${u.user_id}`,
           nim: u.user_name || String(u.user_id),
@@ -125,6 +112,7 @@ export const useContestStore = create<ContestState>((set, get) => ({
         });
       } catch (err) {
         console.warn("[ContestStore] Gagal memuat data pengguna:", err);
+        set({ mahasiswaList: [] });
       } finally {
         set({ isLoadingUsers: false });
         userFetchPromise = null;

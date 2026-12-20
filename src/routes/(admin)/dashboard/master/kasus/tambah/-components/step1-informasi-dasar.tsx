@@ -1,14 +1,14 @@
-import { Plus, Sparkles, Trash2 } from "lucide-react";
-
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
+import type { FieldValidation } from "@/hooks/use-field-validation";
+import { PatientAttributes } from "@/routes/(admin)/dashboard/-components/patient-attributes";
 import type { KasusAttribute } from "../../-components/data";
 
 interface Step1InformasiDasarProps {
+  form: FieldValidation;
   nama: string;
   onNamaChange: (value: string) => void;
   deskripsi: string;
@@ -31,6 +31,7 @@ const QUICK_KASUS_SUGGESTIONS = [
 ];
 
 export function Step1InformasiDasar({
+  form,
   nama,
   onNamaChange,
   deskripsi,
@@ -40,25 +41,6 @@ export function Step1InformasiDasar({
   atribut,
   onAtributChange,
 }: Step1InformasiDasarProps) {
-  const handleAddAttribute = (suggestedKey?: string) => {
-    const newAttr: KasusAttribute = {
-      id: `k-attr-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-      key: suggestedKey || "",
-      value: "",
-    };
-    onAtributChange([...atribut, newAttr]);
-  };
-
-  const handleRemoveAttribute = (id: string) => {
-    onAtributChange(atribut.filter((a) => a.id !== id));
-  };
-
-  const handleAttributeChange = (id: string, field: "key" | "value", val: string) => {
-    onAtributChange(
-      atribut.map((a) => (a.id === id ? { ...a, [field]: val } : a)),
-    );
-  };
-
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1 border-b pb-3">
@@ -72,20 +54,21 @@ export function Step1InformasiDasar({
 
       <div className="grid grid-cols-1 gap-4">
         {/* Nama Kasus */}
-        <div className="grid gap-1.5">
-          <Label htmlFor="kasus-nama" className="text-xs font-semibold">
+        <Field data-invalid={form.invalid("nama")} className="gap-1.5">
+          <FieldLabel htmlFor="kasus-nama" className="text-xs font-semibold">
             Nama Kasus <span className="text-destructive">*</span>
-          </Label>
+          </FieldLabel>
           <Input
+            {...form.props("nama")}
             id="kasus-nama"
             placeholder="Contoh: Penanganan Persalinan Normal Primigravida Kala I Fase Aktif"
             value={nama}
             onChange={(e) => onNamaChange(e.target.value)}
             className="h-9 text-sm"
             required
-            autoFocus
           />
-        </div>
+          {form.error("nama")}
+        </Field>
 
         {/* Deskripsi Kasus */}
         <div className="grid gap-1.5">
@@ -117,84 +100,13 @@ export function Step1InformasiDasar({
           />
         </div>
 
-        {/* Dynamic Attributes Section */}
-        <div className="mt-1 flex flex-col gap-3 rounded-xl border border-border/80 bg-muted/20 p-4">
-          <div>
-            <Label className="text-sm font-semibold text-foreground">
-              Atribut Dinamis Kasus
-            </Label>
-            <p className="text-xs text-muted-foreground">
-              Tambahkan parameter diagnosis, kriteria klinis, atau catatan khusus kasus secara dinamis (key-value).
-            </p>
-          </div>
-
-          {/* Quick Suggestions Chips */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-              <Sparkles className="size-3 text-primary" /> Saran cepat:
-            </span>
-            {QUICK_KASUS_SUGGESTIONS.map((suggestion) => (
-              <Badge
-                key={suggestion}
-                variant="outline"
-                className="cursor-pointer bg-background hover:bg-accent text-[11px] font-normal transition-colors"
-                onClick={() => handleAddAttribute(suggestion)}
-              >
-                + {suggestion}
-              </Badge>
-            ))}
-          </div>
-
-          {/* Attribute Inputs List */}
-          <div className="flex flex-col gap-2.5 pt-1">
-            {atribut.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-border/70 py-4 text-center text-xs text-muted-foreground">
-                Belum ada atribut dinamis. Tambahkan atribut melalui tombol di bawah atau gunakan saran cepat di atas.
-              </div>
-            ) : (
-              atribut.map((attr, index) => (
-                <div
-                  key={attr.id}
-                  className="grid grid-cols-[1fr_1fr_auto] items-center gap-2"
-                >
-                  <Input
-                    placeholder="Nama Atribut (e.g. Diagnosis Utama)"
-                    value={attr.key}
-                    onChange={(e) => handleAttributeChange(attr.id, "key", e.target.value)}
-                    className="h-8 text-xs"
-                  />
-                  <Input
-                    placeholder="Nilai (e.g. Inpartu Kala I)"
-                    value={attr.value}
-                    onChange={(e) => handleAttributeChange(attr.id, "value", e.target.value)}
-                    className="h-8 text-xs"
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="size-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                    onClick={() => handleRemoveAttribute(attr.id)}
-                    title={`Hapus baris atribut ${index + 1}`}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
-                </div>
-              ))
-            )}
-
-            {/* Full-width Rectangular Add Button */}
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-1.5 flex h-9 w-full items-center justify-center gap-2 rounded-md border border-dashed border-primary/40 bg-background text-xs font-semibold text-foreground shadow-2xs transition-all hover:border-primary hover:bg-primary/5 hover:text-primary active:scale-[0.99]"
-              onClick={() => handleAddAttribute()}
-            >
-              <Plus className="size-4 text-primary" />
-              <span>Tambah Atribut</span>
-            </Button>
-          </div>
-        </div>
+        <PatientAttributes
+          form={form}
+          attributes={atribut}
+          onChange={onAtributChange}
+          title="Atribut Dinamis Kasus"
+          suggestions={QUICK_KASUS_SUGGESTIONS}
+        />
       </div>
     </div>
   );

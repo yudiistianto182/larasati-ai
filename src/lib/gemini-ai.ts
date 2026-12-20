@@ -1,40 +1,6 @@
-/**
- * ============================================================================
- * GOOGLE GEMINI INTEGRATION SERVICE — MIDWIFE CIRCUIT CHALLENGE
- * ============================================================================
- * 
- * 🔑 CARA MENGGANTI GOOGLE GEMINI API KEY:
- * 1. Dapatkan Google Gemini API Key gratis di: https://aistudio.google.com/app/apikey
- * 2. Ganti string di bawah ini pada konstanta GOOGLE_GEMINI_API_KEY, ATAU
- * 3. Tambahkan ke file .env: VITE_GEMINI_API_KEY=AIzaSy...
- * 
- * 📝 CARA MENG-CUSTOM PROMPT:
- * - Anda dapat mengubah CUSTOM_ANAMNESIS_SYSTEM_PROMPT dan CUSTOM_ASUHAN_SYSTEM_PROMPT di bawah.
- */
-
 import type { Kasus } from "@/routes/(admin)/dashboard/master/kasus/-components/data";
-import { useSysConfigStore, FALLBACK_GEMINI_API_KEY } from "@/stores/sys-config-store";
+import { type GeminiContent, generateProductGeminiReply } from "@/server/product/ai.functions";
 
-// 👉 TEMPAT MENGGANTI GOOGLE API KEY:
-export const GOOGLE_GEMINI_API_KEY: string =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_GEMINI_API_KEY) ||
-  FALLBACK_GEMINI_API_KEY;
-
-/**
- * Mendapatkan Google Gemini API Key efektif (prioritas: dynamic sys-config -> fallback)
- */
-export function getEffectiveGeminiApiKey(): string {
-  try {
-    const dynamicKey = useSysConfigStore.getState().getEffectiveGeminiKey();
-    if (dynamicKey && dynamicKey.trim()) return dynamicKey.trim();
-  } catch {
-    // fallback
-  }
-  return GOOGLE_GEMINI_API_KEY.trim();
-}
-
-// 👉 DEFAULT MODEL GOOGLE GEMINI (Model 'gemini-3.5-flash-lite' memiliki kuota RPM/RPD tinggi dan bebas rate limit):
-export const GOOGLE_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 /**
  * 📝 PESAN FALLBACK KETIKA PERTANYAAN DI LUAR KONTEKS / SCOPE (OUT OF SCOPE)
@@ -186,10 +152,7 @@ export async function fetchPatientAnamnesisAiReply({
     return kws.some((kw) => userMessage.toLowerCase().includes(kw));
   });
 
-  const apiKey = getEffectiveGeminiApiKey();
-
-  // If Gemini is disabled (offline/static mode) or API key is not configured, use local trigger matcher
-  if (disableGemini || !apiKey || apiKey === "YOUR_GOOGLE_GEMINI_API_KEY_HERE") {
+  if (disableGemini) {
     console.log(
       "%c[AI ENGINE: LOCAL TRIGGER MODE] 🔵 MENGGUNAKAN LOCAL FALLBACK TRIGGER (Mode Statis / Gemini Nonaktif)",
       "background: #1e3a8a; color: #ffffff; font-weight: bold; padding: 4px 8px; border-radius: 4px;",
@@ -198,10 +161,8 @@ export async function fetchPatientAnamnesisAiReply({
   }
 
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GOOGLE_GEMINI_MODEL}:generateContent?key=${apiKey}`;
-
     // Build Gemini contents payload with system instructions
-    const contents: Array<{ role: string; parts: Array<{ text: string }> }> = [
+    const contents: GeminiContent[] = [
       {
         role: "user",
         parts: [{ text: `[INSTRUKSI SISTEM & DATA MEDIS PASIEN]\n${filledSystemPrompt}` }],
@@ -231,36 +192,7 @@ export async function fetchPatientAnamnesisAiReply({
       parts: [{ text: userMessage }],
     });
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
-
-    const response = await fetch(endpoint, {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        contents,
-        generationConfig: {
-          temperature: 0.6,
-          maxOutputTokens: 65,
-          topP: 0.9,
-        },
-      }),
-    });
-    clearTimeout(timeout);
-
-    if (!response.ok) {
-      console.warn(
-        `%c[AI ENGINE: LOCAL FALLBACK TRIGGER] 🟠 MENGGUNAKAN LOCAL FALLBACK (HTTP ${response.status})`,
-        "background: #c2410c; color: #ffffff; font-weight: bold; padding: 4px 8px; border-radius: 4px;",
-      );
-      return generateFallbackTriggerReply(userMessage, triggers, patientName, mainComplaint);
-    }
-
-    const data = await response.json();
-    const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+    const candidateText = await generateProductGeminiReply({ data: { contents } });
 
     if (candidateText) {
       const finalReply = cleanText(candidateText);
@@ -338,10 +270,7 @@ export async function fetchPatientCounselingAiReply({
     .replace(/{asuhanWrongAnswerMessage}/g, DEFAULT_ASUHAN_WRONG_ANSWER_FALLBACK_MESSAGE)
     .replace(/{asuhanOutOfScopeMessage}/g, DEFAULT_ASUHAN_OUT_OF_SCOPE_FALLBACK_MESSAGE);
 
-  const apiKey = getEffectiveGeminiApiKey();
-
-  // If Gemini is disabled (offline/static mode) or API key is not configured, use local trigger matcher
-  if (disableGemini || !apiKey || apiKey === "YOUR_GOOGLE_GEMINI_API_KEY_HERE") {
+  if (disableGemini) {
     console.log(
       "%c[AI ENGINE: LOCAL TRIGGER MODE] 🔵 MENGGUNAKAN LOCAL FALLBACK KONSELING (Mode Statis / Gemini Nonaktif)",
       "background: #1e3a8a; color: #ffffff; font-weight: bold; padding: 4px 8px; border-radius: 4px;",
@@ -350,9 +279,7 @@ export async function fetchPatientCounselingAiReply({
   }
 
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GOOGLE_GEMINI_MODEL}:generateContent?key=${apiKey}`;
-
-    const contents = [
+    const contents: GeminiContent[] = [
       {
         role: "user",
         parts: [{ text: `[INSTRUKSI SISTEM & LATAR BELAKANG PASIEN]\n${filledSystemPrompt}` }],
@@ -380,37 +307,7 @@ export async function fetchPatientCounselingAiReply({
       parts: [{ text: userMessage }],
     });
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
-
-    const response = await fetch(endpoint, {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        contents,
-        generationConfig: {
-          temperature: 0.6,
-          maxOutputTokens: 65,
-          topP: 0.9,
-        },
-      }),
-    });
-    clearTimeout(timeout);
-
-    if (!response.ok) {
-      console.warn(
-        `%c[AI ENGINE: LOCAL FALLBACK TRIGGER] 🟠 MENGGUNAKAN LOCAL FALLBACK KONSELING (HTTP ${response.status})`,
-        "background: #c2410c; color: #ffffff; font-weight: bold; padding: 4px 8px; border-radius: 4px;",
-      );
-      return generateFallbackTriggerReply(userMessage, triggers, patientName, undefined, "asuhan");
-    }
-
-    const data = await response.json();
-    const candidateText =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+    const candidateText = await generateProductGeminiReply({ data: { contents } });
 
     if (candidateText) {
       const finalReply = cleanText(candidateText);

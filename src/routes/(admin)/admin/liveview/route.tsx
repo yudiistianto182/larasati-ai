@@ -1,18 +1,13 @@
 import * as React from "react";
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
+import { useProductSessionExpiry } from "@/hooks/use-product-session-expiry";
+import { loadAdminSession } from "@/lib/admin-session-route";
 import { Flag, Trophy } from "lucide-react";
 
 import { contestService } from "@/services/api/contest-service";
 import { contestTeamService } from "@/services/api/contest-team-service";
 import { trxResponseService } from "@/services/api/trx-response-service";
 import { trxResponseAnswerService } from "@/services/api/trx-response-answer-service";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { TrxResponseItem } from "@/types/api/trx-response";
 import type { TrxResponseAnswerDetail } from "@/types/api/trx-response-answer";
 import { FloatingParticlesBackground } from "@/routes/(public)/lomba/-components/floating-particles-background";
@@ -29,7 +24,8 @@ import { ModePanoramicCircuit } from "./-components/mode-panoramic-circuit";
 import { ModePodiumView } from "./-components/mode-podium-view";
 // import { WaypointDetailModal } from "./-components/waypoint-detail-modal";
 
-export const Route = createFileRoute("/(admin)/liveview")({
+export const Route = createFileRoute("/(admin)/admin/liveview")({
+  beforeLoad: () => loadAdminSession(),
   component: LiveviewRouteComponent,
 });
 
@@ -302,6 +298,8 @@ function mapTrxAnswerDetailToStaseData(
 }
 
 function LiveviewRouteComponent() {
+  const { session } = Route.useRouteContext();
+  useProductSessionExpiry(session.expiresAt);
   const navigate = useNavigate();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const search: any = useSearch({ strict: false });
@@ -337,15 +335,6 @@ function LiveviewRouteComponent() {
       replace: true,
     } as any).catch(() => {});
   };
-
-  const contestSelectItems = React.useMemo(
-    () =>
-      apiContests.map((c) => ({
-        value: String(c.id),
-        label: c.nama,
-      })),
-    [apiContests],
-  );
 
   const currentContestName =
     apiContests.find((c) => String(c.id) === String(selectedContestId))?.nama || "Lomba Utama";
@@ -636,16 +625,16 @@ function LiveviewRouteComponent() {
       /> */}
 
       {/* Top Header Title & Navigation Switcher */}
-      <header className="relative z-10 w-full pt-3 pb-2 px-6 flex items-center justify-between shrink-0 border-b border-[#8c6d23]/25 bg-[#140e08]/75 backdrop-blur-xs gap-4 flex-wrap">
-        <div className="flex items-center gap-2.5">
-          <div className="size-8 rounded-xl bg-gradient-to-tr from-[#8c6d23] to-[#d4af37] text-[#14100c] flex items-center justify-center shadow-md font-bold">
+      <header className="relative z-10 w-full pt-3 pb-2 px-3 sm:px-6 flex items-center justify-between shrink-0 border-b border-[#8c6d23]/25 bg-[#140e08]/75 backdrop-blur-xs gap-4 flex-wrap">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="shrink-0 size-8 rounded-xl bg-gradient-to-tr from-[#8c6d23] to-[#d4af37] text-[#14100c] flex items-center justify-center shadow-md font-bold">
             <Trophy className="size-4.5 stroke-[2.5]" />
           </div>
-          <div className="flex flex-col">
+          <div className="flex min-w-0 flex-col">
             <h1 className="font-serif text-lg sm:text-xl font-black bg-gradient-to-r from-[#fffbeb] via-[#fde047] to-[#ca8a04] bg-clip-text text-transparent uppercase tracking-wider leading-tight">
               Larasati Journey
             </h1>
-            <span className="text-[10px] text-[#d4af37]/80">
+            <span className="max-w-80 truncate text-[10px] text-[#d4af37]/80" title={currentContestName}>
               Live Arena Sirkuit Balapan Kebidanan &bull; {currentContestName}
             </span>
           </div>
@@ -685,42 +674,6 @@ function LiveviewRouteComponent() {
           </button>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Header Contest Selector */}
-          <div className="hidden md:flex items-center gap-1.5">
-            <Trophy className="size-3.5 text-[#d4af37] shrink-0" />
-            <Select
-              items={contestSelectItems}
-              value={String(selectedContestId)}
-              onValueChange={(val) => {
-                if (val) handleSelectContest(String(val));
-              }}
-            >
-              <SelectTrigger className="h-8 text-xs bg-[#24170d] text-[#fff8db] border-[#8c6d23]/60 rounded-xl min-w-[180px] shadow-xs">
-                <SelectValue placeholder="Pilih Lomba">
-                  {currentContestName}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent className="bg-[#1e130a] text-[#fef08a] border-[#8c6d23]">
-                {apiContests.map((c) => (
-                  <SelectItem
-                    key={c.id}
-                    value={String(c.id)}
-                    label={c.nama}
-                    className="text-xs focus:bg-[#342416] focus:text-white"
-                  >
-                    {c.nama}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/50 text-[10px] font-extrabold text-emerald-300 shadow-xs">
-            <span className="size-2 rounded-full bg-emerald-400 animate-ping" />
-            <span>LIVE TRACKING AKTIF</span>
-          </span>
-        </div>
       </header>
 
       {/* Main View: Conditional Podium View OR Split Circuit Board */}

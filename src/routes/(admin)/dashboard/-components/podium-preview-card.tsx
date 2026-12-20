@@ -34,7 +34,7 @@ export function PodiumPreviewCard({ rekapList, contestId }: PodiumPreviewCardPro
             nativeButton={false}
             render={
               <Link
-                to="/liveview"
+                to="/admin/liveview"
                 search={{ mode: "podium", contestId, simulate: true }}
                 target="_blank"
                 rel="noreferrer"

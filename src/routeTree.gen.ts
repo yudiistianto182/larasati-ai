@@ -11,12 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as adminDashboardRouteRouteImport } from './routes/(admin)/dashboard/route'
-import { Route as adminLiveviewRouteRouteImport } from './routes/(admin)/liveview/route'
 import { Route as mainChatRouteRouteImport } from './routes/(main)/chat/route'
 import { Route as mainDashboardRouteRouteImport } from './routes/(main)/dashboard/route'
 import { Route as mainMailRouteRouteImport } from './routes/(main)/mail/route'
 import { Route as mainUnauthorizedRouteImport } from './routes/(main)/unauthorized'
+import { Route as publicLiveviewRouteRouteImport } from './routes/(public)/liveview/route'
 import { Route as publicLombaRouteRouteImport } from './routes/(public)/lomba/route'
+import { Route as adminAdminLiveviewRouteRouteImport } from './routes/(admin)/admin/liveview/route'
 import { Route as adminDashboardIndexRouteImport } from './routes/(admin)/dashboard/index'
 import { Route as adminDashboardAdminDefaultRouteRouteImport } from './routes/(admin)/dashboard/admin-default/route'
 import { Route as mainAuthV2RouteRouteImport } from './routes/(main)/auth/v2/route'
@@ -42,13 +43,17 @@ import { Route as mainDashboardProfileRouteRouteImport } from './routes/(main)/d
 import { Route as mainDashboardRolesRouteRouteImport } from './routes/(main)/dashboard/roles/route'
 import { Route as mainDashboardTasksRouteRouteImport } from './routes/(main)/dashboard/tasks/route'
 import { Route as mainDashboardUsersRouteRouteImport } from './routes/(main)/dashboard/users/route'
+import { Route as ApiBackendSplatRouteImport } from './routes/api/backend/$'
+import { Route as ApiIntegrationsLombaRouteImport } from './routes/api/integrations/lomba'
 import { Route as adminDashboardConfigPasienRouteRouteImport } from './routes/(admin)/dashboard/config/pasien/route'
 import { Route as adminDashboardContestIndexRouteImport } from './routes/(admin)/dashboard/contest/index'
 import { Route as adminDashboardContestContestIdRouteRouteImport } from './routes/(admin)/dashboard/contest/$contestId/route'
 import { Route as adminDashboardContestRekapRouteRouteImport } from './routes/(admin)/dashboard/contest/rekap/route'
 import { Route as adminDashboardContestTambahRouteRouteImport } from './routes/(admin)/dashboard/contest/tambah/route'
+import { Route as adminDashboardMasterMahasiswaRouteRouteImport } from './routes/(admin)/dashboard/master/mahasiswa/route'
 import { Route as adminDashboardMasterPasienRouteRouteImport } from './routes/(admin)/dashboard/master/pasien/route'
 import { Route as adminDashboardMasterPeriodeRouteRouteImport } from './routes/(admin)/dashboard/master/periode/route'
+import { Route as adminDashboardSystemApiKeysRouteRouteImport } from './routes/(admin)/dashboard/system/api-keys/route'
 import { Route as adminDashboardSystemRoleRouteRouteImport } from './routes/(admin)/dashboard/system/role/route'
 import { Route as adminDashboardSystemUserRouteRouteImport } from './routes/(admin)/dashboard/system/user/route'
 import { Route as mainAuthV1LoginRouteRouteImport } from './routes/(main)/auth/v1/login/route'
@@ -72,11 +77,6 @@ const adminDashboardRouteRoute = adminDashboardRouteRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
-const adminLiveviewRouteRoute = adminLiveviewRouteRouteImport.update({
-  id: '/(admin)/liveview',
-  path: '/liveview',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const mainChatRouteRoute = mainChatRouteRouteImport.update({
   id: '/(main)/chat',
   path: '/chat',
@@ -97,9 +97,19 @@ const mainUnauthorizedRoute = mainUnauthorizedRouteImport.update({
   path: '/unauthorized',
   getParentRoute: () => rootRouteImport,
 } as any)
+const publicLiveviewRouteRoute = publicLiveviewRouteRouteImport.update({
+  id: '/(public)/liveview',
+  path: '/liveview',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const publicLombaRouteRoute = publicLombaRouteRouteImport.update({
   id: '/(public)/lomba',
   path: '/lomba',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const adminAdminLiveviewRouteRoute = adminAdminLiveviewRouteRouteImport.update({
+  id: '/(admin)/admin/liveview',
+  path: '/admin/liveview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const adminDashboardIndexRoute = adminDashboardIndexRouteImport.update({
@@ -243,6 +253,16 @@ const mainDashboardUsersRouteRoute = mainDashboardUsersRouteRouteImport.update({
   path: '/users',
   getParentRoute: () => mainDashboardRouteRoute,
 } as any)
+const ApiBackendSplatRoute = ApiBackendSplatRouteImport.update({
+  id: '/api/backend/$',
+  path: '/api/backend/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIntegrationsLombaRoute = ApiIntegrationsLombaRouteImport.update({
+  id: '/api/integrations/lomba',
+  path: '/api/integrations/lomba',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const adminDashboardConfigPasienRouteRoute =
   adminDashboardConfigPasienRouteRouteImport.update({
     id: '/config/pasien',
@@ -273,6 +293,12 @@ const adminDashboardContestTambahRouteRoute =
     path: '/contest/tambah',
     getParentRoute: () => adminDashboardRouteRoute,
   } as any)
+const adminDashboardMasterMahasiswaRouteRoute =
+  adminDashboardMasterMahasiswaRouteRouteImport.update({
+    id: '/master/mahasiswa',
+    path: '/master/mahasiswa',
+    getParentRoute: () => adminDashboardRouteRoute,
+  } as any)
 const adminDashboardMasterPasienRouteRoute =
   adminDashboardMasterPasienRouteRouteImport.update({
     id: '/master/pasien',
@@ -283,6 +309,12 @@ const adminDashboardMasterPeriodeRouteRoute =
   adminDashboardMasterPeriodeRouteRouteImport.update({
     id: '/master/periode',
     path: '/master/periode',
+    getParentRoute: () => adminDashboardRouteRoute,
+  } as any)
+const adminDashboardSystemApiKeysRouteRoute =
+  adminDashboardSystemApiKeysRouteRouteImport.update({
+    id: '/system/api-keys',
+    path: '/system/api-keys',
     getParentRoute: () => adminDashboardRouteRoute,
   } as any)
 const adminDashboardSystemRoleRouteRoute =
@@ -357,11 +389,12 @@ const adminDashboardMasterKasusTambahRouteRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dashboard': typeof mainDashboardRouteRouteWithChildren
-  '/liveview': typeof adminLiveviewRouteRoute
   '/chat': typeof mainChatRouteRoute
   '/mail': typeof mainMailRouteRoute
+  '/liveview': typeof publicLiveviewRouteRoute
   '/lomba': typeof publicLombaRouteRoute
   '/unauthorized': typeof mainUnauthorizedRoute
+  '/admin/liveview': typeof adminAdminLiveviewRouteRoute
   '/dashboard/admin-default': typeof adminDashboardAdminDefaultRouteRoute
   '/auth/v2': typeof mainAuthV2RouteRouteWithChildren
   '/dashboard/academy': typeof mainDashboardAcademyRouteRoute
@@ -386,13 +419,17 @@ export interface FileRoutesByFullPath {
   '/dashboard/tasks': typeof mainDashboardTasksRouteRoute
   '/dashboard/users': typeof mainDashboardUsersRouteRoute
   '/dashboard/$': typeof mainDashboardSplatRoute
+  '/api/backend/$': typeof ApiBackendSplatRoute
+  '/api/integrations/lomba': typeof ApiIntegrationsLombaRoute
   '/dashboard/': typeof adminDashboardIndexRoute
   '/dashboard/config/pasien': typeof adminDashboardConfigPasienRouteRoute
   '/dashboard/contest/$contestId': typeof adminDashboardContestContestIdRouteRoute
   '/dashboard/contest/rekap': typeof adminDashboardContestRekapRouteRoute
   '/dashboard/contest/tambah': typeof adminDashboardContestTambahRouteRoute
+  '/dashboard/master/mahasiswa': typeof adminDashboardMasterMahasiswaRouteRoute
   '/dashboard/master/pasien': typeof adminDashboardMasterPasienRouteRoute
   '/dashboard/master/periode': typeof adminDashboardMasterPeriodeRouteRoute
+  '/dashboard/system/api-keys': typeof adminDashboardSystemApiKeysRouteRoute
   '/dashboard/system/role': typeof adminDashboardSystemRoleRouteRoute
   '/dashboard/system/user': typeof adminDashboardSystemUserRouteRoute
   '/auth/v1/login': typeof mainAuthV1LoginRouteRoute
@@ -409,12 +446,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/liveview': typeof adminLiveviewRouteRoute
   '/chat': typeof mainChatRouteRoute
   '/dashboard': typeof adminDashboardIndexRoute
   '/mail': typeof mainMailRouteRoute
+  '/liveview': typeof publicLiveviewRouteRoute
   '/lomba': typeof publicLombaRouteRoute
   '/unauthorized': typeof mainUnauthorizedRoute
+  '/admin/liveview': typeof adminAdminLiveviewRouteRoute
   '/dashboard/admin-default': typeof adminDashboardAdminDefaultRouteRoute
   '/auth/v2': typeof mainAuthV2RouteRouteWithChildren
   '/dashboard/academy': typeof mainDashboardAcademyRouteRoute
@@ -439,12 +477,16 @@ export interface FileRoutesByTo {
   '/dashboard/tasks': typeof mainDashboardTasksRouteRoute
   '/dashboard/users': typeof mainDashboardUsersRouteRoute
   '/dashboard/$': typeof mainDashboardSplatRoute
+  '/api/backend/$': typeof ApiBackendSplatRoute
+  '/api/integrations/lomba': typeof ApiIntegrationsLombaRoute
   '/dashboard/config/pasien': typeof adminDashboardConfigPasienRouteRoute
   '/dashboard/contest/$contestId': typeof adminDashboardContestContestIdRouteRoute
   '/dashboard/contest/rekap': typeof adminDashboardContestRekapRouteRoute
   '/dashboard/contest/tambah': typeof adminDashboardContestTambahRouteRoute
+  '/dashboard/master/mahasiswa': typeof adminDashboardMasterMahasiswaRouteRoute
   '/dashboard/master/pasien': typeof adminDashboardMasterPasienRouteRoute
   '/dashboard/master/periode': typeof adminDashboardMasterPeriodeRouteRoute
+  '/dashboard/system/api-keys': typeof adminDashboardSystemApiKeysRouteRoute
   '/dashboard/system/role': typeof adminDashboardSystemRoleRouteRoute
   '/dashboard/system/user': typeof adminDashboardSystemUserRouteRoute
   '/auth/v1/login': typeof mainAuthV1LoginRouteRoute
@@ -463,12 +505,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/(admin)/dashboard': typeof adminDashboardRouteRouteWithChildren
-  '/(admin)/liveview': typeof adminLiveviewRouteRoute
   '/(main)/chat': typeof mainChatRouteRoute
   '/(main)/dashboard': typeof mainDashboardRouteRouteWithChildren
   '/(main)/mail': typeof mainMailRouteRoute
+  '/(public)/liveview': typeof publicLiveviewRouteRoute
   '/(public)/lomba': typeof publicLombaRouteRoute
   '/(main)/unauthorized': typeof mainUnauthorizedRoute
+  '/(admin)/admin/liveview': typeof adminAdminLiveviewRouteRoute
   '/(admin)/dashboard/admin-default': typeof adminDashboardAdminDefaultRouteRoute
   '/(main)/auth/v2': typeof mainAuthV2RouteRouteWithChildren
   '/(main)/dashboard/academy': typeof mainDashboardAcademyRouteRoute
@@ -493,13 +536,17 @@ export interface FileRoutesById {
   '/(main)/dashboard/tasks': typeof mainDashboardTasksRouteRoute
   '/(main)/dashboard/users': typeof mainDashboardUsersRouteRoute
   '/(main)/dashboard/$': typeof mainDashboardSplatRoute
+  '/api/backend/$': typeof ApiBackendSplatRoute
+  '/api/integrations/lomba': typeof ApiIntegrationsLombaRoute
   '/(admin)/dashboard/': typeof adminDashboardIndexRoute
   '/(admin)/dashboard/config/pasien': typeof adminDashboardConfigPasienRouteRoute
   '/(admin)/dashboard/contest/$contestId': typeof adminDashboardContestContestIdRouteRoute
   '/(admin)/dashboard/contest/rekap': typeof adminDashboardContestRekapRouteRoute
   '/(admin)/dashboard/contest/tambah': typeof adminDashboardContestTambahRouteRoute
+  '/(admin)/dashboard/master/mahasiswa': typeof adminDashboardMasterMahasiswaRouteRoute
   '/(admin)/dashboard/master/pasien': typeof adminDashboardMasterPasienRouteRoute
   '/(admin)/dashboard/master/periode': typeof adminDashboardMasterPeriodeRouteRoute
+  '/(admin)/dashboard/system/api-keys': typeof adminDashboardSystemApiKeysRouteRoute
   '/(admin)/dashboard/system/role': typeof adminDashboardSystemRoleRouteRoute
   '/(admin)/dashboard/system/user': typeof adminDashboardSystemUserRouteRoute
   '/(main)/auth/v1/login': typeof mainAuthV1LoginRouteRoute
@@ -519,11 +566,12 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/dashboard'
-    | '/liveview'
     | '/chat'
     | '/mail'
+    | '/liveview'
     | '/lomba'
     | '/unauthorized'
+    | '/admin/liveview'
     | '/dashboard/admin-default'
     | '/auth/v2'
     | '/dashboard/academy'
@@ -548,13 +596,17 @@ export interface FileRouteTypes {
     | '/dashboard/tasks'
     | '/dashboard/users'
     | '/dashboard/$'
+    | '/api/backend/$'
+    | '/api/integrations/lomba'
     | '/dashboard/'
     | '/dashboard/config/pasien'
     | '/dashboard/contest/$contestId'
     | '/dashboard/contest/rekap'
     | '/dashboard/contest/tambah'
+    | '/dashboard/master/mahasiswa'
     | '/dashboard/master/pasien'
     | '/dashboard/master/periode'
+    | '/dashboard/system/api-keys'
     | '/dashboard/system/role'
     | '/dashboard/system/user'
     | '/auth/v1/login'
@@ -571,12 +623,13 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/liveview'
     | '/chat'
     | '/dashboard'
     | '/mail'
+    | '/liveview'
     | '/lomba'
     | '/unauthorized'
+    | '/admin/liveview'
     | '/dashboard/admin-default'
     | '/auth/v2'
     | '/dashboard/academy'
@@ -601,12 +654,16 @@ export interface FileRouteTypes {
     | '/dashboard/tasks'
     | '/dashboard/users'
     | '/dashboard/$'
+    | '/api/backend/$'
+    | '/api/integrations/lomba'
     | '/dashboard/config/pasien'
     | '/dashboard/contest/$contestId'
     | '/dashboard/contest/rekap'
     | '/dashboard/contest/tambah'
+    | '/dashboard/master/mahasiswa'
     | '/dashboard/master/pasien'
     | '/dashboard/master/periode'
+    | '/dashboard/system/api-keys'
     | '/dashboard/system/role'
     | '/dashboard/system/user'
     | '/auth/v1/login'
@@ -624,12 +681,13 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/(admin)/dashboard'
-    | '/(admin)/liveview'
     | '/(main)/chat'
     | '/(main)/dashboard'
     | '/(main)/mail'
+    | '/(public)/liveview'
     | '/(public)/lomba'
     | '/(main)/unauthorized'
+    | '/(admin)/admin/liveview'
     | '/(admin)/dashboard/admin-default'
     | '/(main)/auth/v2'
     | '/(main)/dashboard/academy'
@@ -654,13 +712,17 @@ export interface FileRouteTypes {
     | '/(main)/dashboard/tasks'
     | '/(main)/dashboard/users'
     | '/(main)/dashboard/$'
+    | '/api/backend/$'
+    | '/api/integrations/lomba'
     | '/(admin)/dashboard/'
     | '/(admin)/dashboard/config/pasien'
     | '/(admin)/dashboard/contest/$contestId'
     | '/(admin)/dashboard/contest/rekap'
     | '/(admin)/dashboard/contest/tambah'
+    | '/(admin)/dashboard/master/mahasiswa'
     | '/(admin)/dashboard/master/pasien'
     | '/(admin)/dashboard/master/periode'
+    | '/(admin)/dashboard/system/api-keys'
     | '/(admin)/dashboard/system/role'
     | '/(admin)/dashboard/system/user'
     | '/(main)/auth/v1/login'
@@ -679,13 +741,16 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   adminDashboardRouteRoute: typeof adminDashboardRouteRouteWithChildren
-  adminLiveviewRouteRoute: typeof adminLiveviewRouteRoute
   mainChatRouteRoute: typeof mainChatRouteRoute
   mainDashboardRouteRoute: typeof mainDashboardRouteRouteWithChildren
   mainMailRouteRoute: typeof mainMailRouteRoute
+  publicLiveviewRouteRoute: typeof publicLiveviewRouteRoute
   publicLombaRouteRoute: typeof publicLombaRouteRoute
   mainUnauthorizedRoute: typeof mainUnauthorizedRoute
+  adminAdminLiveviewRouteRoute: typeof adminAdminLiveviewRouteRoute
   mainAuthV2RouteRoute: typeof mainAuthV2RouteRouteWithChildren
+  ApiBackendSplatRoute: typeof ApiBackendSplatRoute
+  ApiIntegrationsLombaRoute: typeof ApiIntegrationsLombaRoute
   mainAuthV1LoginRouteRoute: typeof mainAuthV1LoginRouteRoute
   mainAuthV1RegisterRouteRoute: typeof mainAuthV1RegisterRouteRoute
 }
@@ -704,13 +769,6 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof adminDashboardRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/(admin)/liveview': {
-      id: '/(admin)/liveview'
-      path: '/liveview'
-      fullPath: '/liveview'
-      preLoaderRoute: typeof adminLiveviewRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/(main)/chat': {
@@ -741,11 +799,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mainUnauthorizedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/(public)/liveview': {
+      id: '/(public)/liveview'
+      path: '/liveview'
+      fullPath: '/liveview'
+      preLoaderRoute: typeof publicLiveviewRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/(public)/lomba': {
       id: '/(public)/lomba'
       path: '/lomba'
       fullPath: '/lomba'
       preLoaderRoute: typeof publicLombaRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(admin)/admin/liveview': {
+      id: '/(admin)/admin/liveview'
+      path: '/admin/liveview'
+      fullPath: '/admin/liveview'
+      preLoaderRoute: typeof adminAdminLiveviewRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/(admin)/dashboard/': {
@@ -923,6 +995,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mainDashboardUsersRouteRouteImport
       parentRoute: typeof mainDashboardRouteRoute
     }
+    '/api/backend/$': {
+      id: '/api/backend/$'
+      path: '/api/backend/$'
+      fullPath: '/api/backend/$'
+      preLoaderRoute: typeof ApiBackendSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/integrations/lomba': {
+      id: '/api/integrations/lomba'
+      path: '/api/integrations/lomba'
+      fullPath: '/api/integrations/lomba'
+      preLoaderRoute: typeof ApiIntegrationsLombaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/(admin)/dashboard/config/pasien': {
       id: '/(admin)/dashboard/config/pasien'
       path: '/config/pasien'
@@ -958,6 +1044,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof adminDashboardContestTambahRouteRouteImport
       parentRoute: typeof adminDashboardRouteRoute
     }
+    '/(admin)/dashboard/master/mahasiswa': {
+      id: '/(admin)/dashboard/master/mahasiswa'
+      path: '/master/mahasiswa'
+      fullPath: '/dashboard/master/mahasiswa'
+      preLoaderRoute: typeof adminDashboardMasterMahasiswaRouteRouteImport
+      parentRoute: typeof adminDashboardRouteRoute
+    }
     '/(admin)/dashboard/master/pasien': {
       id: '/(admin)/dashboard/master/pasien'
       path: '/master/pasien'
@@ -970,6 +1063,13 @@ declare module '@tanstack/react-router' {
       path: '/master/periode'
       fullPath: '/dashboard/master/periode'
       preLoaderRoute: typeof adminDashboardMasterPeriodeRouteRouteImport
+      parentRoute: typeof adminDashboardRouteRoute
+    }
+    '/(admin)/dashboard/system/api-keys': {
+      id: '/(admin)/dashboard/system/api-keys'
+      path: '/system/api-keys'
+      fullPath: '/dashboard/system/api-keys'
+      preLoaderRoute: typeof adminDashboardSystemApiKeysRouteRouteImport
       parentRoute: typeof adminDashboardRouteRoute
     }
     '/(admin)/dashboard/system/role': {
@@ -1066,8 +1166,10 @@ interface adminDashboardRouteRouteChildren {
   adminDashboardContestContestIdRouteRoute: typeof adminDashboardContestContestIdRouteRoute
   adminDashboardContestRekapRouteRoute: typeof adminDashboardContestRekapRouteRoute
   adminDashboardContestTambahRouteRoute: typeof adminDashboardContestTambahRouteRoute
+  adminDashboardMasterMahasiswaRouteRoute: typeof adminDashboardMasterMahasiswaRouteRoute
   adminDashboardMasterPasienRouteRoute: typeof adminDashboardMasterPasienRouteRoute
   adminDashboardMasterPeriodeRouteRoute: typeof adminDashboardMasterPeriodeRouteRoute
+  adminDashboardSystemApiKeysRouteRoute: typeof adminDashboardSystemApiKeysRouteRoute
   adminDashboardSystemRoleRouteRoute: typeof adminDashboardSystemRoleRouteRoute
   adminDashboardSystemUserRouteRoute: typeof adminDashboardSystemUserRouteRoute
   adminDashboardContestIndexRoute: typeof adminDashboardContestIndexRoute
@@ -1083,8 +1185,11 @@ const adminDashboardRouteRouteChildren: adminDashboardRouteRouteChildren = {
     adminDashboardContestContestIdRouteRoute,
   adminDashboardContestRekapRouteRoute: adminDashboardContestRekapRouteRoute,
   adminDashboardContestTambahRouteRoute: adminDashboardContestTambahRouteRoute,
+  adminDashboardMasterMahasiswaRouteRoute:
+    adminDashboardMasterMahasiswaRouteRoute,
   adminDashboardMasterPasienRouteRoute: adminDashboardMasterPasienRouteRoute,
   adminDashboardMasterPeriodeRouteRoute: adminDashboardMasterPeriodeRouteRoute,
+  adminDashboardSystemApiKeysRouteRoute: adminDashboardSystemApiKeysRouteRoute,
   adminDashboardSystemRoleRouteRoute: adminDashboardSystemRoleRouteRoute,
   adminDashboardSystemUserRouteRoute: adminDashboardSystemUserRouteRoute,
   adminDashboardContestIndexRoute: adminDashboardContestIndexRoute,
@@ -1178,13 +1283,16 @@ const mainAuthV2RouteRouteWithChildren = mainAuthV2RouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   adminDashboardRouteRoute: adminDashboardRouteRouteWithChildren,
-  adminLiveviewRouteRoute: adminLiveviewRouteRoute,
   mainChatRouteRoute: mainChatRouteRoute,
   mainDashboardRouteRoute: mainDashboardRouteRouteWithChildren,
   mainMailRouteRoute: mainMailRouteRoute,
+  publicLiveviewRouteRoute: publicLiveviewRouteRoute,
   publicLombaRouteRoute: publicLombaRouteRoute,
   mainUnauthorizedRoute: mainUnauthorizedRoute,
+  adminAdminLiveviewRouteRoute: adminAdminLiveviewRouteRoute,
   mainAuthV2RouteRoute: mainAuthV2RouteRouteWithChildren,
+  ApiBackendSplatRoute: ApiBackendSplatRoute,
+  ApiIntegrationsLombaRoute: ApiIntegrationsLombaRoute,
   mainAuthV1LoginRouteRoute: mainAuthV1LoginRouteRoute,
   mainAuthV1RegisterRouteRoute: mainAuthV1RegisterRouteRoute,
 }

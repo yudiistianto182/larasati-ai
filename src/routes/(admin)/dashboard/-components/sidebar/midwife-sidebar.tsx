@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import { Command } from "lucide-react";
+import { Crown } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 
 import {
@@ -13,15 +13,18 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { APP_CONFIG } from "@/config/app-config";
-import { rootUser } from "@/data/users";
-import { mainDashboardSidebarItems } from "@/navigation/sidebar/main-dashboard-sidebar-items";
-import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
-
+import type { NavGroup } from "@/navigation/sidebar/sidebar-items";
 import { NavMain } from "@/routes/(main)/dashboard/-components/sidebar/nav-main";
 import { NavUser } from "@/routes/(main)/dashboard/-components/sidebar/nav-user";
-import { SupportCard } from "@/routes/(main)/dashboard/-components/sidebar/support-card";
+import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
+import type { AuthUserData } from "@/types/api/auth";
 
-export function MidwifeSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+type MidwifeSidebarProps = React.ComponentProps<typeof Sidebar> & {
+  authUser: AuthUserData;
+  items: readonly NavGroup[];
+};
+
+export function MidwifeSidebar({ authUser, items, ...props }: MidwifeSidebarProps) {
   const { sidebarVariant, sidebarCollapsible, isSynced } = usePreferencesStore(
     useShallow((s) => ({
       sidebarVariant: s.values.sidebar_variant,
@@ -38,19 +41,18 @@ export function MidwifeSidebar({ ...props }: React.ComponentProps<typeof Sidebar
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton render={<Link to="/dashboard/admin-default" />}>
-              <Command />
+            <SidebarMenuButton render={<Link to="/dashboard" />}>
+              <Crown />
               <span className="font-semibold text-base">{APP_CONFIG.name}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={mainDashboardSidebarItems} />
+        <NavMain items={items} />
       </SidebarContent>
       <SidebarFooter>
-        <SupportCard />
-        <NavUser user={rootUser} />
+        <NavUser user={authUser} />
       </SidebarFooter>
     </Sidebar>
   );

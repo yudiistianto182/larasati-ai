@@ -3,8 +3,11 @@ import { Plus, Search, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { requiredText, useFieldValidation } from "@/hooks/use-field-validation";
+import { isActiveParticipant, readSystemUsers } from "@/lib/participant-accounts";
 import { userService, contestTeamService } from "@/services/api";
 import type { AdminUserRow } from "../../../system/user/-components/data";
 import type { DataContestTeamItem } from "@/types/api";
@@ -78,28 +81,16 @@ export function TeamSetupWizard({ contestId }: TeamSetupWizardProps) {
     async function loadUsers() {
       try {
         const res = await userService.getAll();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const raw = Array.isArray(res.data)
-          ? res.data
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          : (res.data && typeof res.data === "object" && "data" in res.data && Array.isArray((res.data as any).data))
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          ? (res.data as any).data
-          : [];
-
-        setUsersList(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          raw.map((u: any, idx: number) => ({
-            user_id: u.user_id,
-            user_name: u.user_name || "",
-            user_fullname: u.user_fullname || u.user_name || "-",
-            user_email: u.user_email || "-",
-            user_role_id: Number(u.user_role_id || u.role_id || 1),
-            role_name: u.role_name || u.role?.role_name || "User",
-            user_is_banned: u.user_is_banned ?? 0,
-            numb: u.numb ?? idx + 1,
-          }))
-        );
+        setUsersList(readSystemUsers(res.data).filter(isActiveParticipant).map((user, index) => ({
+          user_id: Number(user.user_id),
+          role_name: user.role_name,
+          numb: user.numb ?? index + 1,
+          user_name: user.user_name || "",
+          user_fullname: user.user_fullname || user.user_name || "-",
+          user_email: user.user_email || "-",
+          user_is_banned: Number(user.user_is_banned ?? 0),
+          user_role_id: Number(user.user_role_id),
+        })));
       } catch (err) {
         console.warn("[TeamSetupWizard] Failed to load users:", err);
       }
@@ -109,6 +100,14 @@ export function TeamSetupWizard({ contestId }: TeamSetupWizardProps) {
 
   // Form states
   const [newTeamName, setNewTeamName] = React.useState("");
+  const [adding, setAdding] = React.useState(false);
+  const [addError, setAddError] = React.useState("");
+  const form = useFieldValidation({
+    name: requiredText(newTeamName, "Nama tim") ??
+      (teams.some((team) => team.name.trim().toLowerCase() === newTeamName.trim().toLowerCase())
+        ? "Nama tim sudah digunakan di lomba ini."
+        : undefined),
+  });
 
   // Search state per team map: [teamId]: searchQuery
   const [memberSearch, setMemberSearch] = React.useState<Record<number, string>>({});
@@ -150,7 +149,9 @@ export function TeamSetupWizard({ contestId }: TeamSetupWizardProps) {
 
   const handleAddTeam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTeamName.trim()) return;
+    if (adding || !form.validate()) return;
+    setAdding(true);
+    setAddError("");
 
     // Call API to create team
     try {
@@ -159,8 +160,11 @@ export function TeamSetupWizard({ contestId }: TeamSetupWizardProps) {
         contest_id: contestId,
         member: [],
       });
-    } catch (err) {
-      console.warn("[TeamSetupWizard] Gagal membuat tim:", err);
+    } catch {
+      setAddError("Tim belum tersimpan. Periksa data dan koneksi, lalu coba lagi.");
+      return;
+    } finally {
+      setAdding(false);
     }
 
     // Optimistic local update
@@ -174,6 +178,7 @@ export function TeamSetupWizard({ contestId }: TeamSetupWizardProps) {
     };
 
     setTeams((prev) => [...prev, newTeam]);
+    form.reset();
     setNewTeamName("");
   };
 
@@ -244,16 +249,26 @@ export function TeamSetupWizard({ contestId }: TeamSetupWizardProps) {
           <CardDescription>Tambahkan nama tim untuk ditugaskan di lomba ini.</CardDescription>
         </CardHeader>
         <CardContent className="pt-4">
-          <form onSubmit={handleAddTeam} className="flex gap-3">
-            <div className="flex-1">
+          <form noValidate onSubmit={handleAddTeam} className="flex items-start gap-3">
+            <Field data-invalid={form.invalid("name")} className="min-w-0 flex-1 gap-1.5">
+              <FieldLabel htmlFor="new-team-name" className="sr-only">Nama tim</FieldLabel>
               <Input
-                placeholder="e.g. Tim Melati - Lomba 1"
+                id="new-team-name"
+                {...form.props("name")}
+                placeholder="Contoh: Tim Melati"
                 value={newTeamName}
-                onChange={(e) => setNewTeamName(e.target.value)}
+                required
+                disabled={adding}
+                onChange={(event) => {
+                  setNewTeamName(event.target.value);
+                  setAddError("");
+                }}
               />
-            </div>
-            <Button type="submit" disabled={!newTeamName.trim()}>
-              <Plus /> Tambah Tim
+              {form.error("name")}
+              {addError && <FieldError>{addError}</FieldError>}
+            </Field>
+            <Button type="submit" disabled={adding}>
+              <Plus data-icon="inline-start" /> {adding ? "Menyimpan…" : "Tambah Tim"}
             </Button>
           </form>
         </CardContent>
@@ -321,10 +336,11 @@ export function TeamSetupWizard({ contestId }: TeamSetupWizardProps) {
                 <CardContent className="pt-3 flex flex-col gap-4">
                   {/* Add member search area - placed on top */}
                   <div className="relative flex flex-col gap-1.5">
-                    <Label className="text-xs font-semibold text-muted-foreground">Tambah Peserta (Search by Nama)</Label>
+                    <Label className="text-xs font-semibold text-muted-foreground">Tambah peserta</Label>
                     <div className="relative">
                       <Input
-                        placeholder="Ketik nama midwife..."
+                        aria-label={`Cari peserta untuk ${team.name}`}
+                        placeholder="Cari nama peserta…"
                         className="h-8 pl-8 text-xs"
                         value={searchQuery}
                         onChange={(e) => {

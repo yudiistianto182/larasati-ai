@@ -1,31 +1,26 @@
-import * as React from "react";
 import { Maximize2, Sparkles, Trophy } from "lucide-react";
-
+import type { CSSProperties, ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import type { GroupRaceState } from "./liveview-types";
-import { CIRCUIT_WAYPOINTS } from "./liveview-types";
+import { CIRCUIT_WAYPOINTS } from "./circuit-waypoints";
 
-interface ModePanoramicCircuitProps {
-  groups: GroupRaceState[];
+interface PanoramicCircuitProps {
+  groups: ReadonlyArray<{ pos: number; color?: string }>;
   isMinimized?: boolean;
   onMaximize?: () => void;
-  onSelectGroup?: (groupId: string) => void;
-  onSelectWaypoint?: (pos: number) => void;
+  children?: ReactNode;
 }
 
-export function ModePanoramicCircuit({
+export function PanoramicCircuit({
   groups,
   isMinimized = false,
   onMaximize,
-  onSelectGroup,
-  onSelectWaypoint: _onSelectWaypoint,
-}: ModePanoramicCircuitProps) {
+  children,
+}: PanoramicCircuitProps) {
   return (
     <div
-      onClick={isMinimized ? onMaximize : undefined}
       className={cn(
-        "relative select-none transition-all duration-500",
+        "@container relative select-none transition-all duration-500",
         isMinimized
           ? "w-72 sm:w-80 h-44 sm:h-48 rounded-2xl border-2 border-[#d4af37] shadow-[0_15px_40px_rgba(0,0,0,0.9),0_0_20px_rgba(212,175,55,0.4)] cursor-pointer hover:scale-105 z-30"
           : "w-full h-full flex-1 rounded-3xl border-[2.5px] border-[#eab308]/60 shadow-[0_25px_60px_rgba(0,0,0,0.9),0_0_40px_rgba(234,179,8,0.2)]",
@@ -64,10 +59,12 @@ export function ModePanoramicCircuit({
 
       {/* Minimized Expand Indicator Overlay */}
       {isMinimized && (
-        <div className="absolute top-2 right-2 z-40 flex items-center gap-1 rounded-lg bg-black/85 border border-[#d4af37] px-2 py-0.5 text-[10px] text-[#fef08a] font-bold shadow-md">
-          <Maximize2 className="size-3 text-[#d4af37]" />
-          <span>Perbesar Peta</span>
-        </div>
+        <button type="button" onClick={onMaximize} className="absolute inset-0 z-40 cursor-pointer rounded-[inherit]">
+          <span className="absolute top-2 right-2 flex items-center gap-1 rounded-lg border border-amber-400 bg-black/85 px-2 py-0.5 font-bold text-[10px] text-yellow-200 shadow-md">
+            <Maximize2 aria-hidden="true" className="size-3 text-amber-400" />
+            Perbesar Peta
+          </span>
+        </button>
       )}
 
       {/* Main Panoramic Arena Canvas Container */}
@@ -76,27 +73,28 @@ export function ModePanoramicCircuit({
         <div className="absolute inset-0 size-full z-0">
           <img
             src="/images/latarbelakangtrack.png"
-            alt="Latar Belakang Track Larasati"
+            alt=""
             className="size-full object-cover object-center filter brightness-[0.78] contrast-[1.08]"
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).style.display = "none";
             }}
           />
+          {/* Soften the lettering embedded in the original landing artwork behind the track. */}
+          <div className="pointer-events-none absolute inset-0 backdrop-blur-xl @4xl:[mask-image:radial-gradient(ellipse_34%_48%_at_42%_52%,black_54%,transparent)]" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0a0705]/85 via-transparent to-[#0a0705]/50 pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-[#0a0705]/40 via-transparent to-transparent pointer-events-none" />
         </div>
 
         {/* 2. Tokoh Pemandu (Larasati) Centered at Top INSIDE the Arena Board */}
         {!isMinimized && (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-2 rounded-2xl bg-gradient-to-r from-[#20140a]/95 via-[#342010]/95 to-[#20140a]/95 border-2 border-[#d4af37]/80 shadow-[0_8px_25px_rgba(0,0,0,0.85),0_0_20px_rgba(212,175,55,0.3)] backdrop-blur-md">
-            <div className="relative size-11 sm:size-12 rounded-xl overflow-hidden border-2 border-[#fde047] shrink-0 shadow-md bg-[#20140a]">
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-2 @max-2xl:[&_p]:hidden @max-2xl:gap-1 @max-2xl:px-2 @max-2xl:py-1 rounded-2xl bg-gradient-to-r from-[#20140a]/95 via-[#342010]/95 to-[#20140a]/95 border-2 border-[#d4af37]/80 shadow-[0_8px_25px_rgba(0,0,0,0.85),0_0_20px_rgba(212,175,55,0.3)] backdrop-blur-md">
+            <div className="relative size-11 @max-2xl:size-8 @2xl:size-12 rounded-xl overflow-hidden border-2 border-[#fde047] shrink-0 shadow-md bg-[#20140a]">
               <img
                 src="/images/larasati.png"
                 alt="Larasati"
                 className="size-full object-cover object-top"
                 onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src =
-                    "https://ui-avatars.com/api/?name=Larasati&background=d4af37&color=000";
+                  e.currentTarget.style.display = "none";
                 }}
               />
             </div>
@@ -129,6 +127,7 @@ export function ModePanoramicCircuit({
 
         {/* 4. SVG ENERGY PATHS WITH RADIANT GOLD GRADIENTS */}
         <svg
+          aria-hidden="true"
           className="absolute inset-0 size-full pointer-events-none z-10"
           viewBox="0 0 1000 600"
           preserveAspectRatio="none"
@@ -209,22 +208,22 @@ export function ModePanoramicCircuit({
           const isPassedByAny = groups.some((g) => g.pos > wp.pos);
 
           // Compute dynamic multi-color border for Minimized PiP mode
-          let minimizedBorderClass = "border-2 border-[#d4af37]/70";
-          let dynamicStyle: React.CSSProperties = {};
+          const minimizedBorderClass = "border-2 border-[#d4af37]/70";
+          let dynamicStyle: CSSProperties = {};
 
           if (isMinimized) {
             if (hasActiveTeams) {
               if (teamsAtPos.length === 1) {
                 dynamicStyle = {
-                  borderColor: teamsAtPos[0].color,
-                  boxShadow: `0 0 14px ${teamsAtPos[0].color}`,
+                  borderColor: teamsAtPos[0].color ?? "currentColor",
+                  boxShadow: `0 0 14px ${teamsAtPos[0].color ?? "currentColor"}`,
                 };
               } else {
                 const colorStops = teamsAtPos
                   .map((t, idx) => {
                     const startPct = (idx / teamsAtPos.length) * 100;
                     const endPct = ((idx + 1) / teamsAtPos.length) * 100;
-                    return `${t.color} ${startPct}%, ${t.color} ${endPct}%`;
+                    return `${t.color ?? "currentColor"} ${startPct}%, ${t.color ?? "currentColor"} ${endPct}%`;
                   })
                   .join(", ");
 
@@ -249,14 +248,6 @@ export function ModePanoramicCircuit({
           return (
             <div
               key={wp.pos}
-              onClick={(e) => {
-                if (isMinimized) {
-                  onMaximize?.();
-                } else {
-                  e.stopPropagation();
-                  // onSelectWaypoint?.(wp.pos); // di-comment sementara
-                }
-              }}
               style={{
                 left: `${wp.leftPct}%`,
                 top: `${wp.topPct}%`,
@@ -294,6 +285,7 @@ export function ModePanoramicCircuit({
                   }
                   className={cn(
                     "flex items-center gap-2.5 rounded-full border-2 backdrop-blur-xl transition-all duration-500 shadow-[0_10px_30px_rgba(0,0,0,0.85)] px-3.5 py-1.5",
+                    "@max-4xl:flex-col @max-4xl:gap-1 @max-4xl:rounded-xl @max-4xl:p-1 @max-sm:rounded-full",
                     /* Status 1: Pos yang sedang aktif (hasActiveTeams) handled by slow pulse animation */
                     hasActiveTeams
                       ? "ring-2 ring-[#fde047]/60"
@@ -332,6 +324,7 @@ export function ModePanoramicCircuit({
                   <span
                     className={cn(
                       "font-serif font-bold text-xs sm:text-sm tracking-wide whitespace-nowrap pr-1 drop-shadow-xs transition-colors",
+                      "@max-4xl:pr-0 @max-4xl:text-[10px] @max-sm:sr-only",
                       isPassedByAny && !hasActiveTeams
                         ? "text-[#14100c] font-black"
                         : hasActiveTeams
@@ -347,62 +340,7 @@ export function ModePanoramicCircuit({
           );
         })}
 
-        {/* 6. FLOATING TEAM AVATAR BUBBLES (Rendered ONLY in Normal Full View) */}
-        {!isMinimized && (() => {
-          const localCounts: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-          return groups.map((group) => {
-            const targetWp =
-              CIRCUIT_WAYPOINTS.find((w) => w.pos === group.pos) || CIRCUIT_WAYPOINTS[0];
-
-            const totalAtPos = groups.filter((g) => g.pos === group.pos).length;
-            const currentIdx = localCounts[group.pos] || 0;
-            localCounts[group.pos] = currentIdx + 1;
-
-            const offsetX = totalAtPos > 1 ? (currentIdx === 0 ? -22 : 22) : 0;
-            const offsetY = -56;
-
-            return (
-              <div
-                key={group.id}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectGroup?.(group.id);
-                }}
-                style={{
-                  left: `calc(${targetWp.leftPct}% + ${offsetX}px)`,
-                  top: `calc(${targetWp.topPct}% + ${offsetY}px)`,
-                  transition: "all 0.85s cubic-bezier(0.34, 1.25, 0.64, 1)",
-                }}
-                className="absolute z-40 cursor-pointer pointer-events-auto group -translate-x-1/2"
-                title={`Klik untuk melihat detail jawaban ${group.name}`}
-              >
-                <div
-                  className={cn(
-                    "relative rounded-full shadow-2xl transition-transform hover:scale-125 border-[3px] size-11 sm:size-12",
-                    group.borderClass,
-                  )}
-                >
-                  <img
-                    src={group.avatarUrl || "/images/larasati.png"}
-                    alt={group.name}
-                    className="size-full object-cover object-top rounded-full"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).src = `https://ui-avatars.com/api/?name=K${group.groupNum}&background=d4af37&color=000`;
-                    }}
-                  />
-
-                  {/* Team Number Pill */}
-                  <div
-                    className="absolute -bottom-1 -right-1 size-5 rounded-full border-2 border-white flex items-center justify-center font-black text-[10px] text-black shadow-md"
-                    style={{ backgroundColor: group.color }}
-                  >
-                    0{group.groupNum}
-                  </div>
-                </div>
-              </div>
-            );
-          });
-        })()}
+        {!isMinimized && children}
       </div>
     </div>
   );

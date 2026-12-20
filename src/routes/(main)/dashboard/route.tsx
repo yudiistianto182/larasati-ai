@@ -4,24 +4,30 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { users } from "@/data/users";
+import { useProductSessionExpiry } from "@/hooks/use-product-session-expiry";
+import { loadAdminSession } from "@/lib/admin-session-route";
 import { cn } from "@/lib/utils";
+import { getDashboardSidebarItems } from "@/navigation/sidebar/main-dashboard-sidebar-items";
 import { getDashboardLayout } from "@/server/server-actions";
 
-import { AccountSwitcher } from "./-components/header/account-switcher";
-import { GitHubRepositoriesMenu } from "./-components/header/github-repositories-menu";
+import { AccountMenu } from "./-components/header/account-switcher";
 import { LayoutControls } from "./-components/header/layout-controls";
 import { SearchDialog } from "./-components/header/search-dialog";
 import { ThemeSwitcher } from "./-components/header/theme-switcher";
-import { AppSidebar } from "./-components/sidebar/app-sidebar";
+import { MidwifeSidebar } from "@/routes/(admin)/dashboard/-components/sidebar/midwife-sidebar";
 
 export const Route = createFileRoute("/(main)/dashboard")({
+  beforeLoad: () => loadAdminSession(),
   loader: () => getDashboardLayout(),
   component: DashboardLayout,
 });
 
 function DashboardLayout() {
   const { defaultOpen, variant, collapsible } = Route.useLoaderData();
+
+  const { session } = Route.useRouteContext();
+  useProductSessionExpiry(session.expiresAt);
+  const items = getDashboardSidebarItems(session.user.role_id);
 
   return (
     <SidebarProvider
@@ -32,7 +38,7 @@ function DashboardLayout() {
         } as CSSProperties
       }
     >
-      <AppSidebar variant={variant} collapsible={collapsible} />
+      <MidwifeSidebar variant={variant} collapsible={collapsible} authUser={session.user} items={items} />
       <SidebarInset
         className={cn(
           "[html[data-content-layout=centered]_&>*]:mx-auto",
@@ -57,13 +63,12 @@ function DashboardLayout() {
                 orientation="vertical"
                 className="mx-2 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
               />
-              <SearchDialog />
+              <SearchDialog items={items} />
             </div>
             <div className="flex items-center gap-2">
               <LayoutControls />
               <ThemeSwitcher />
-              <GitHubRepositoriesMenu />
-              <AccountSwitcher users={users} />
+              <AccountMenu user={session.user} />
             </div>
           </div>
         </header>

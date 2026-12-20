@@ -261,7 +261,7 @@ export function PasienPickerModal({
                               {pasien.nama}
                             </span>
                             <span className="text-[11px] font-mono text-muted-foreground">
-                              {pasien.id} &bull; {computedAge ? `${computedAge} th` : "-"}
+                              {pasien.id} &bull; {computedAge != null ? `${computedAge} th` : "-"}
                             </span>
                           </div>
                         </div>

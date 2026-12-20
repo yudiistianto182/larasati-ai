@@ -17,10 +17,10 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { ProsedurStepItem } from "../../../-components/data";
+import { StaseInput, useStaseValidation } from "./stase-validation";
 
 interface Stase3ProsedurIvaProps {
   langkahProsedur: ProsedurStepItem[];
@@ -283,7 +283,9 @@ function SortableStepListRow({
       </Badge>
 
       {/* Nama Langkah Input */}
-      <Input
+      <StaseInput
+        field={`3-langkah-${step.id}`}
+        aria-label="Deskripsi langkah"
         placeholder={`Deskripsi langkah ke-${index + 1}`}
         value={step.nama_langkah}
         onChange={(e) => onChange("nama_langkah", e.target.value)}
@@ -291,13 +293,15 @@ function SortableStepListRow({
       />
 
       {/* Skor Input */}
-      <Input
+      <StaseInput
+        field={`3-skor-${step.id}`}
+        aria-label="Skor"
         type="number"
         min={0}
         max={100}
         placeholder="Skor"
-        value={step.skor}
-        onChange={(e) => onChange("skor", Number(e.target.value) || 0)}
+        value={Number.isFinite(step.skor) ? step.skor : ""}
+        onChange={(e) => onChange("skor", e.target.valueAsNumber)}
         className="h-8 text-center text-xs font-bold"
       />
 
@@ -358,6 +362,7 @@ function SortableStepGridCard({
   onRemove: () => void;
   onMove: (dir: "up" | "down") => void;
 }) {
+  const form = useStaseValidation();
   const { handleRef, isDragging, ref } = useSortable({
     id: step.id,
     index,
@@ -432,24 +437,30 @@ function SortableStepGridCard({
       {/* Card Body: Textarea for Step Description */}
       <div className="flex flex-col gap-1">
         <Textarea
+          {...form.props(`3-langkah-${step.id}`)}
+          aria-label="Deskripsi langkah"
+          required
           rows={3}
           placeholder={`Deskripsi instruksi tindakan langkah ke-${index + 1}...`}
           value={step.nama_langkah}
           onChange={(e) => onChange("nama_langkah", e.target.value)}
           className="text-xs leading-relaxed resize-none"
         />
+        {form.error(`3-langkah-${step.id}`, "text-xs")}
       </div>
 
       {/* Card Footer: Skor Control */}
       <div className="flex items-center justify-between border-t border-border/40 pt-2 text-xs">
         <span className="text-[11px] text-muted-foreground font-medium">Bobot Skor:</span>
         <div className="flex items-center gap-1">
-          <Input
+          <StaseInput
+            field={`3-skor-${step.id}`}
+            aria-label="Skor"
             type="number"
             min={0}
             max={100}
-            value={step.skor}
-            onChange={(e) => onChange("skor", Number(e.target.value) || 0)}
+            value={Number.isFinite(step.skor) ? step.skor : ""}
+            onChange={(e) => onChange("skor", e.target.valueAsNumber)}
             className="h-7 w-16 text-center text-xs font-bold"
           />
           <span className="text-[11px] text-muted-foreground">Poin</span>

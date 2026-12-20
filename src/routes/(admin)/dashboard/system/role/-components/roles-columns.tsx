@@ -11,14 +11,14 @@ export const getRolesColumns = (): ColumnDef<DataTableFeatures, RoleRow>[] => [
       <Checkbox
         checked={table.getIsAllPageRowsSelected()}
         onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
+        aria-label="Pilih semua peran di halaman ini"
       />
     ),
     cell: ({ row }) => (
       <Checkbox
         checked={row.getIsSelected()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
+        aria-label={`Pilih peran ${row.original.role_name}`}
       />
     ),
     enableSorting: false,
@@ -26,7 +26,7 @@ export const getRolesColumns = (): ColumnDef<DataTableFeatures, RoleRow>[] => [
   },
   {
     accessorKey: "role_name",
-    header: "Role Name",
+    header: "Nama peran",
     cell: ({ row }) => <span className="font-medium text-foreground">{row.original.role_name}</span>,
   },
 ];

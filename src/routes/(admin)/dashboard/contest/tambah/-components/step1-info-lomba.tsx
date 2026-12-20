@@ -1,22 +1,17 @@
-import * as React from "react";
-import { Calendar, FileText, Trophy } from "lucide-react";
+import { Calendar, FileText, RefreshCw, Trophy } from "lucide-react";
 import type { DateRange } from "react-day-picker";
-
 import { DateRangePicker } from "@/components/date-range-picker";
+import { Button } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { periodeService } from "@/services/api";
+import type { FieldValidation } from "@/hooks/use-field-validation";
+import type { ContestPeriodes } from "./use-contest-periodes";
 
 interface Step1InfoLombaProps {
+  form: FieldValidation;
+  periodes: ContestPeriodes;
   nama: string;
   onNamaChange: (val: string) => void;
   periodeId: number;
@@ -27,43 +22,9 @@ interface Step1InfoLombaProps {
   onDeskripsiChange: (val: string) => void;
 }
 
-// In-memory cache and promise deduplication for periodes
-let cachedPeriodes: { periode_id: number; periode_name: string }[] | null = null;
-let periodeFetchPromise: Promise<{ periode_id: number; periode_name: string }[]> | null = null;
-
-async function fetchPeriodesOnce(): Promise<{ periode_id: number; periode_name: string }[]> {
-  if (cachedPeriodes) return cachedPeriodes;
-  if (periodeFetchPromise) return periodeFetchPromise;
-
-  periodeFetchPromise = periodeService
-    .getAll()
-    .then((res) => {
-      const rawList = Array.isArray(res.data)
-        ? res.data
-        : (res.data && typeof res.data === "object" && "data" in res.data && Array.isArray((res.data as any).data))
-          ? (res.data as any).data
-          : [];
-
-      const mapped = rawList.map((p: any) => ({
-        periode_id: Number(p.periode_id),
-        periode_name: p.periode_name || `Periode ${p.periode_id}`,
-      }));
-      cachedPeriodes = mapped;
-      return mapped;
-    })
-    .catch((err) => {
-      console.warn("[Step1InfoLomba] Gagal load periode:", err);
-      cachedPeriodes = null;
-      return [];
-    })
-    .finally(() => {
-      periodeFetchPromise = null;
-    });
-
-  return periodeFetchPromise;
-}
-
 export function Step1InfoLomba({
+  form,
+  periodes,
   nama,
   onNamaChange,
   periodeId,
@@ -73,19 +34,8 @@ export function Step1InfoLomba({
   deskripsi,
   onDeskripsiChange,
 }: Step1InfoLombaProps) {
-  const [periodes, setPeriodes] = React.useState<{ periode_id: number; periode_name: string }[]>(
-    () => cachedPeriodes || [],
-  );
-
-  React.useEffect(() => {
-    let isMounted = true;
-    fetchPeriodesOnce().then((list) => {
-      if (isMounted) setPeriodes(list);
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const options = periodes.options.map((item) => ({ value: String(item.periode_id), label: item.periode_name }));
+  const selectedPeriod = options.find((option) => option.value === String(periodeId));
 
   return (
     <div className="flex flex-col gap-5 rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-2xs">
@@ -101,85 +51,92 @@ export function Step1InfoLomba({
         </div>
       </div>
 
-      <div className="flex flex-col gap-4">
-        {/* Row 1: Nama Lomba (Full width) */}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="lomba-nama" className="text-xs font-semibold text-foreground">
+      <FieldGroup className="gap-4">
+        <Field data-invalid={form.invalid("name")} className="gap-1.5">
+          <FieldLabel htmlFor="lomba-nama" className="font-semibold text-xs">
             Nama Agenda Lomba <span className="text-destructive">*</span>
-          </Label>
+          </FieldLabel>
           <Input
             id="lomba-nama"
-            placeholder="Contoh: Midwife OSCE Circuit Challenge 2026..."
+            required
+            {...form.props("name")}
+            placeholder="Contoh: Midwife OSCE Circuit Challenge 2026"
             value={nama}
-            onChange={(e) => onNamaChange(e.target.value)}
-            className="h-8 text-xs font-semibold"
+            onChange={(event) => onNamaChange(event.target.value)}
+            className="h-8 font-semibold text-xs"
           />
-        </div>
+          {form.error("name", "text-xs")}
+        </Field>
 
-        {/* Row 2: Balanced 2-Column Grid (Periode 50% & Tanggal 50%) */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {/* Periode Akademik */}
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="lomba-periode" className="text-xs font-semibold text-foreground">
+          <Field data-invalid={form.invalid("period")} className="gap-1.5">
+            <FieldLabel htmlFor="lomba-periode" className="font-semibold text-xs">
               Periode Akademik <span className="text-destructive">*</span>
-            </Label>
+            </FieldLabel>
             <Select
-              value={String(periodeId)}
-              onValueChange={(val) => {
-                if (val) onPeriodeIdChange(Number(val));
-              }}
+              required
+              items={options}
+              value={selectedPeriod?.value ?? null}
+              onValueChange={(value) => onPeriodeIdChange(Number(value))}
             >
-              <SelectTrigger id="lomba-periode" className="h-8 w-full text-xs font-medium bg-background">
-                <SelectValue placeholder="Pilih Periode">
-                  {(val) => {
-                    const found = periodes.find((p) => String(p.periode_id) === String(val));
-                    return found ? found.periode_name : (val ? `Periode ${val}` : "Pilih Periode");
-                  }}
-                </SelectValue>
+              <SelectTrigger
+                id="lomba-periode"
+                {...form.props("period")}
+                className="h-8 w-full bg-background font-medium text-xs"
+              >
+                <SelectValue placeholder={periodes.status === "loading" ? "Memuat periode…" : "Pilih periode"} />
               </SelectTrigger>
               <SelectContent className="text-xs">
                 <SelectGroup>
-                  {periodes.map((p) => (
-                    <SelectItem key={p.periode_id} value={String(p.periode_id)}>
-                      {p.periode_name}
+                  {options.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
                     </SelectItem>
                   ))}
                 </SelectGroup>
               </SelectContent>
             </Select>
-          </div>
+            {form.error("period", "text-xs")}
+            {periodes.status !== "loading" && !options.length && (
+              <Button type="button" variant="outline" size="sm" onClick={periodes.retry}>
+                <RefreshCw data-icon="inline-start" />
+                Muat ulang periode
+              </Button>
+            )}
+          </Field>
 
-          {/* Jadwal Pelaksanaan (DateRangePicker) */}
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-              <Calendar className="size-3.5 text-muted-foreground" /> Jadwal Pelaksanaan (Rentang Tanggal) <span className="text-destructive">*</span>
-            </Label>
-            <div className="w-full">
-              <DateRangePicker
-                date={dateRange}
-                onDateChange={onDateRangeChange}
-                placeholder="Pilih rentang tanggal pelaksanaan..."
-                className="w-full text-xs"
-              />
-            </div>
-          </div>
+          <Field data-invalid={form.invalid("dates")} className="min-w-0 gap-1.5">
+            <FieldLabel htmlFor="lomba-jadwal" className="font-semibold text-xs">
+              <Calendar className="size-3.5 text-muted-foreground" />
+              Jadwal Pelaksanaan <span className="text-destructive">*</span>
+            </FieldLabel>
+            <DateRangePicker
+              id="lomba-jadwal"
+              {...form.props("dates")}
+              date={dateRange ?? { from: undefined }}
+              onDateChange={onDateRangeChange}
+              placeholder="Pilih rentang tanggal pelaksanaan…"
+              className="w-full text-xs"
+            />
+            {form.error("dates", "text-xs")}
+          </Field>
         </div>
 
-        {/* Row 3: Deskripsi Lomba (Full width) */}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="lomba-deskripsi" className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-            <FileText className="size-3.5 text-muted-foreground" /> Deskripsi & Petunjuk Teknis Lomba
-          </Label>
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor="lomba-deskripsi" className="font-semibold text-xs">
+            <FileText className="size-3.5 text-muted-foreground" />
+            Deskripsi & Petunjuk Teknis Lomba (opsional)
+          </FieldLabel>
           <Textarea
             id="lomba-deskripsi"
             rows={4}
-            placeholder="Tuliskan petunjuk umum, latar belakang sirkuit kompetisi, atau kriteria khusus bagi peserta..."
+            placeholder="Tuliskan petunjuk umum, latar belakang sirkuit kompetisi, atau kriteria khusus bagi peserta…"
             value={deskripsi}
-            onChange={(e) => onDeskripsiChange(e.target.value)}
+            onChange={(event) => onDeskripsiChange(event.target.value)}
             className="text-xs leading-relaxed"
           />
-        </div>
-      </div>
+        </Field>
+      </FieldGroup>
     </div>
   );
 }
