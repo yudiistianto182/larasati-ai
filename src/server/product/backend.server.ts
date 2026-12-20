@@ -15,8 +15,10 @@ export function assertSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
   // Fetch Metadata is supplied by the browser and remains accurate behind a reverse proxy.
-  // When it is unavailable, require an exact origin match against the request URL.
-  const allowed = site ? site === "same-origin" : origin === new URL(request.url).origin;
+  // If a proxy removes it, accept the known public origin or the direct request origin.
+  const allowed = site
+    ? site === "same-origin"
+    : origin === "https://larasati.online" || origin === new URL(request.url).origin;
   if (!allowed) {
     throw new ProductRequestError(403, "Permintaan harus berasal dari aplikasi Midwife.");
   }
