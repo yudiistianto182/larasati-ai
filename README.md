@@ -40,14 +40,11 @@ Jika `groups` belum ada atau formatnya keliru, penonton tetap melihat sirkuit ta
 
 | Variabel | Fungsi |
 | --- | --- |
-| `LARASATI_API_BASE_URL` | Base URL API Larasati. Default `https://larasati.online/api`. |
-| `MIDWIFE_SESSION_SECRET` | Nilai acak minimal 32 karakter untuk enkripsi cookie sesi. Wajib di produksi dan sama pada semua instance aplikasi. Saat pengembangan, aplikasi membuat secret sementara jika variabel kosong. |
-| `MIDWIFE_ORIGIN` | Origin aplikasi jika reverse proxy mengubah origin permintaan yang diterima server. |
 | `LARASATI_API_KEYS_PATH` | Path sementara pengelolaan key. Default `/v1/sys_api_key`. |
 | `LARASATI_LIVEVIEW_PATH` | Path sementara tayangan dan publikasi. Default `/v1/liveview`. |
 | `LARASATI_INTEGRATION_CONTESTS_PATH` | Path sementara akses status untuk integrasi. Default `/v1/integrations/lomba`. |
 
-Untuk data asli, aplikasi meneruskan CRUD, login, verifikasi profil, dan logout ke API Larasati. Token sesi disimpan di cookie terenkripsi. Kredensial provider yang dipakai fitur AI dibaca oleh server dari API SysConfig Larasati. Saat mengaktifkan key provider, backend perlu memperbarui konfigurasi provider yang terkait, seperti `GEMINI_API_KEY` atau `SIMLI_API_KEY`.
+Untuk data asli, aplikasi meneruskan CRUD, login, verifikasi profil, dan logout ke API Larasati di `https://larasati.online/api`. Token sesi disimpan di cookie terenkripsi dengan kunci acak untuk setiap proses server. Sesi berakhir ketika proses dimulai ulang; deployment dengan beberapa proses memerlukan penyimpanan kunci sesi bersama. Kredensial provider yang dipakai fitur AI dibaca oleh server dari API SysConfig Larasati. Saat mengaktifkan key provider, backend perlu memperbarui konfigurasi provider yang terkait, seperti `GEMINI_API_KEY` atau `SIMLI_API_KEY`.
 
 ## Kontrak sementara untuk integrasi backend
 
