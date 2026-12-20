@@ -15,7 +15,7 @@ import { assertSameOrigin, ProductRequestError, readBackendData, requestBackend 
 const cookieName = "midwife_session";
 const fallbackSessionLifetime = 8 * 60 * 60 * 1000;
 const pendingProfiles = new Map<string, Promise<ProfileResponseData>>();
-let developmentSecret: string | undefined;
+const sessionSecret = randomBytes(32).toString("base64url");
 
 interface BackendSession {
   token: string;
@@ -33,15 +33,7 @@ function cookieOptions() {
 }
 
 function sessionConfiguration(maxAge?: number) {
-  const configuredSecret = process.env.MIDWIFE_SESSION_SECRET?.trim();
-  if (!configuredSecret && process.env.NODE_ENV !== "production") {
-    developmentSecret ??= randomBytes(32).toString("base64url");
-  }
-  const password = configuredSecret || developmentSecret;
-  if (!password || password.length < 32) {
-    throw new ProductRequestError(503, "MIDWIFE_SESSION_SECRET harus diisi dengan nilai acak minimal 32 karakter.");
-  }
-  return { name: cookieName, password, sessionHeader: false as const, maxAge, cookie: cookieOptions() };
+  return { name: cookieName, password: sessionSecret, sessionHeader: false as const, maxAge, cookie: cookieOptions() };
 }
 
 async function readSession(): Promise<BackendSession | null> {

@@ -14,14 +14,16 @@ export class ProductRequestError extends Error {
 export function assertSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
-  const expected = new URL(process.env.MIDWIFE_ORIGIN || request.url).origin;
-  if (site === "cross-site" || (origin ? origin !== expected : site !== "same-origin")) {
+  // Fetch Metadata is supplied by the browser and remains accurate behind a reverse proxy.
+  // When it is unavailable, require an exact origin match against the request URL.
+  const allowed = site ? site === "same-origin" : origin === new URL(request.url).origin;
+  if (!allowed) {
     throw new ProductRequestError(403, "Permintaan harus berasal dari aplikasi Midwife.");
   }
 }
 
 export async function requestBackend(path: string, token?: string, options?: RequestInit) {
-  const baseUrl = (process.env.LARASATI_API_BASE_URL || DEFAULT_API_BASE_URL).trim().replace(/\/+$/, "");
+  const baseUrl = DEFAULT_API_BASE_URL;
   const headers = new Headers(options?.headers);
   headers.set("accept", "application/json");
   if (token) headers.set("authorization", `Bearer ${token}`);
