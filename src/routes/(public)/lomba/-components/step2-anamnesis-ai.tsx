@@ -208,19 +208,15 @@ export function Step2AnamnesisAi({
       timestamp: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
     };
 
-    setMessages((prev) => [...prev, userMsg]);
     setIsAiThinking(true);
 
     const activeCasequestId = casequestId || stase1Data?.casequest_id || 0;
-    let activeResponseId = responseId || 0;
-
-    if (activeResponseId <= 0 && onEnsureResponseId) {
-      try {
-        activeResponseId = await onEnsureResponseId();
-      } catch (err) {
-        console.warn("[Pos 1 Chat] Gagal memastikan responseId:", err);
-      }
+    const activeResponseId = onEnsureResponseId ? await onEnsureResponseId() : responseId || 0;
+    if (onEnsureResponseId && !activeResponseId) {
+      setIsAiThinking(false);
+      return;
     }
+    setMessages((prev) => [...prev, userMsg]);
 
     // 1. Panggil API backend jika response_id & casequest_id tersedia
     if (activeResponseId > 0 && activeCasequestId > 0) {

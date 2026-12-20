@@ -39,11 +39,11 @@ import type { Kasus } from "@/routes/(admin)/dashboard/master/kasus/-components/
 import { authService, logoutToLomba } from "@/services/api/auth-service";
 import { mapApiDetailToKasus } from "@/services/api/case-mapper";
 import { caseService } from "@/services/api/case-service";
-import { trxResponseService } from "@/services/api/trx-response-service";
 import { triggerErrorAlert } from "@/stores/error-alert-store";
 import { currentLombaTheme, lombaSecondaryButton } from "@/styles/lomba-theme";
-import type { ProductSession } from "@/types/api/auth";
+import type { ContestTeamInfo, ProductSession } from "@/types/api/auth";
 import { playCtaClickSound, playTransitionChime } from "./lomba-sound-effects";
+import { findTeamResponse, positiveId } from "./team-response";
 
 const primaryButton = cn(
   currentLombaTheme.btnPrimary,
@@ -147,17 +147,11 @@ export function checkContestDateStatus(contest?: {
 
 /** Shape yang dikirim ke parent setelah auth berhasil & kasus di-resolve */
 export interface LombaAuthResult {
-  contestTeamId: number;
-  contestTeamName: string;
-  contestId: number;
-  contestName: string;
-  contestDesc: string;
-  contestDatestart: string;
-  contestDateend: string;
+  team: ContestTeamInfo;
   kasus: Kasus;
-  caseId?: number;
   patientId?: number;
-  responseId: number;
+  responseId?: number;
+  submitted: boolean;
 }
 
 interface LombaAuthScreenProps {
@@ -236,7 +230,7 @@ export function LombaAuthScreen({
   // STEP 2: Pilih lomba → tekan Next → fetch detail kasus → callback parent
   // ─────────────────────────────────────────────────────────────────────────
   const handleSelectLomba = async () => {
-    if (!selectedTeamId) return;
+    if (!selectedTeamId || isLoadingKasus) return;
 
     const selectedTeam = availableTeams.find((t) => String(t.contestteam_id) === selectedTeamId);
     if (!selectedTeam) return;
@@ -254,54 +248,35 @@ export function LombaAuthScreen({
     playCtaClickSound();
 
     try {
-      // Fetch detail kasus dari case_id yang sudah ada di response login
-      const caseId = selectedTeam.case?.case_id;
+      if (!positiveId(selectedTeam.contestteam_id) || !positiveId(selectedTeam.contest.contest_id)) {
+        throw new Error("Data tim belum lengkap. Silakan muat ulang halaman.");
+      }
+      const caseId = positiveId(selectedTeam.case?.case_id);
       if (!caseId) {
         throw new Error("Tidak ada kasus yang ditautkan ke tim ini.");
       }
 
       const caseRes = await caseService.getDetail(caseId);
-      if (!caseRes.status || !caseRes.data) {
+      if (!caseRes.status || positiveId(caseRes.data?.case_id) !== caseId) {
         throw new Error(caseRes.message || "Gagal memuat detail kasus.");
       }
 
-      // Map API detail ke model Kasus frontend
-      const kasus = mapApiDetailToKasus(caseRes.data);
-
-      // Ambil patient_id dari relasi kasus
-      const patientId =
-        caseRes.data.patient?.[0]?.casepatient_patient_id ||
-        caseRes.data.patient?.[0]?.patient?.patient_id ||
-        1;
-
-      // Ambil existing response_id dari server via GET /v1/trx_response (tanpa membuat POST baru)
-      let resolvedResponseId = 0;
-      try {
-        const allTrx = await trxResponseService.getAll(selectedTeam.contest.contest_id);
-        const matched = Array.isArray(allTrx.data)
-          ? allTrx.data.find(
-            (r) => String(r.response_contestteam_id) === String(selectedTeam.contestteam_id),
-          )
-          : null;
-        if (matched?.response_id) resolvedResponseId = Number(matched.response_id);
-      } catch (err) {
-        console.warn("[Auth Screen] Gagal memuat existing trx_response:", err);
+      const patient = caseRes.data.patient?.[0];
+      const patientId = positiveId(patient?.casepatient_patient_id) ?? positiveId(patient?.patient?.patient_id);
+      const responseId = positiveId(selectedTeam.response_id);
+      const existing = responseId ? null : await findTeamResponse(selectedTeam);
+      if (!responseId && !existing && !patientId) {
+        throw new Error("Pasien untuk kasus tim ini belum tersedia. Hubungi panitia.");
       }
 
       playTransitionChime();
 
       onLoginSuccess({
-        contestTeamId: selectedTeam.contestteam_id,
-        contestTeamName: selectedTeam.contestteam_name,
-        contestId: selectedTeam.contest.contest_id,
-        contestName: selectedTeam.contest.contest_name,
-        contestDesc: selectedTeam.contest.contest_desc ?? "",
-        contestDatestart: selectedTeam.contest.contest_datestart,
-        contestDateend: selectedTeam.contest.contest_dateend,
-        kasus,
-        caseId,
+        team: selectedTeam,
+        kasus: mapApiDetailToKasus(caseRes.data),
         patientId,
-        responseId: resolvedResponseId,
+        responseId: responseId ?? existing?.id,
+        submitted: existing?.submitted ?? false,
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan saat memuat kasus.";

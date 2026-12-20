@@ -1,10 +1,5 @@
-/**
- * Reusable HTTP API Client
- * 
- * Klien untuk rute backend same-origin dan respons API Larasati.
- */
-
-import { PRODUCT_SESSION_EXPIRED } from "@/lib/product-session";
+import { DEFAULT_API_BASE_URL } from "@/lib/api/api-helper";
+import { expireSession, getAuthToken } from "@/lib/product-session";
 import { useErrorAlertStore } from "@/stores/error-alert-store";
 
 export interface ApiResponse<T = unknown> {
@@ -15,6 +10,7 @@ export interface ApiResponse<T = unknown> {
 
 export interface RequestOptions extends RequestInit {
   queryParams?: Record<string, string | number | boolean | null | undefined>;
+  requiresAuth?: boolean;
   suppressGlobalErrorModal?: boolean;
   errorTitle?: string;
 }
@@ -31,107 +27,80 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Generic request method
- */
-export async function request<T>(
-  endpoint: string,
-  options: RequestOptions = {}
-): Promise<ApiResponse<T>> {
-  const { queryParams, headers: customHeaders, suppressGlobalErrorModal, errorTitle, ...fetchOptions } = options;
-  const query = new URLSearchParams();
-  for (const [name, value] of Object.entries(queryParams || {})) {
-    if (value !== undefined && value !== null && value !== "") query.set(name, String(value));
+function responseMessage(data: unknown, fallback: string) {
+  if (!data || typeof data !== "object") return fallback;
+  if ("message" in data && data.message) return String(data.message);
+  if ("errors" in data && Array.isArray(data.errors) && data.errors.length) {
+    return data.errors
+      .map((item: unknown) => {
+        if (item && typeof item === "object") {
+          if ("message" in item) return String(item.message);
+          if ("field" in item) return String(item.field);
+        }
+        return String(item);
+      })
+      .join(", ");
   }
-  const pathname = "/api/backend/" + endpoint.replace(/^\/+/, "");
-  const url = pathname + (query.size > 0 ? "?" + query.toString() : "");
+  return fallback;
+}
+
+export async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
+  const { queryParams, requiresAuth = true, headers: customHeaders, suppressGlobalErrorModal, errorTitle, ...init } =
+    options;
+  // Authenticated requests always use the trusted API, independent of the media URL preference.
+  const url = new URL(`${DEFAULT_API_BASE_URL}/${endpoint.replace(/^\/+/, "")}`);
+  for (const [name, value] of Object.entries(queryParams || {})) {
+    if (value !== undefined && value !== null && value !== "") url.searchParams.set(name, String(value));
+  }
+  const token = requiresAuth ? getAuthToken() : null;
+  if (requiresAuth && !token) throw new ApiError("Sesi berakhir. Silakan masuk kembali.", 401);
   const headers = new Headers(customHeaders);
+  if (token) headers.set("authorization", `Bearer ${token}`);
   headers.set("accept", "application/json");
-  if (fetchOptions.body && !(fetchOptions.body instanceof FormData)) {
+  if (init.body && !(init.body instanceof FormData)) {
     headers.set("content-type", "application/json");
   }
 
   try {
     const response = await fetch(url, {
-      ...fetchOptions,
+      ...init,
       headers,
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error",
+      signal: init.signal ?? AbortSignal.timeout(20_000),
     });
 
-    const contentType = response.headers.get("content-type");
-    let responseData: unknown = null;
-
-    if (contentType && contentType.includes("application/json")) {
-      responseData = await response.json();
-    } else {
-      const text = await response.text();
+    const raw = await response.text();
+    let data: unknown = null;
+    if (raw) {
       try {
-        responseData = JSON.parse(text);
+        data = JSON.parse(raw);
       } catch {
-        responseData = text;
+        if (response.ok) throw new ApiError("Format respons API tidak sesuai.", 502);
       }
     }
-
-    if (!response.ok) {
-      let errorMessage: string | null = null;
-      if (responseData && typeof responseData === "object") {
-        const obj = responseData as Record<string, unknown>;
-        if ("message" in obj && obj.message) {
-          errorMessage = String(obj.message);
-        } else if ("errors" in obj && Array.isArray(obj.errors) && obj.errors.length > 0) {
-          errorMessage = obj.errors.map((e: any) => e.message || e.field || JSON.stringify(e)).join(", ");
-        }
-      }
-      if (!errorMessage) {
-        errorMessage = `HTTP Error ${response.status}: ${response.statusText}`;
-      }
-
-      throw new ApiError(errorMessage, response.status, responseData);
+    if (token && getAuthToken() !== token) throw new ApiError("Sesi telah berubah.", 401);
+    const envelope = data && typeof data === "object" && "status" in data ? data : null;
+    if (!response.ok || envelope?.status === false) {
+      const fallback = response.ok ? "Permintaan gagal diproses" : `HTTP ${response.status}: ${response.statusText}`;
+      throw new ApiError(responseMessage(data, fallback), response.status, data);
     }
-
-    // Standardize to ApiResponse structure
-    if (
-      responseData &&
-      typeof responseData === "object" &&
-      "status" in responseData
-    ) {
-      // Jika status dari payload bernilai false (misal response dengan status: false)
-      if ((responseData as Record<string, unknown>).status === false) {
-        const obj = responseData as Record<string, unknown>;
-        let errorMsg = String(obj.message || "");
-        if (!errorMsg && "errors" in obj && Array.isArray(obj.errors) && obj.errors.length > 0) {
-          errorMsg = obj.errors.map((e: any) => e.message || e.field || JSON.stringify(e)).join(", ");
-        }
-        if (!errorMsg) errorMsg = "Permintaan gagal diproses";
-        throw new ApiError(errorMsg, response.status, responseData);
-      }
-
-      if ("data" in responseData) {
-        return responseData as ApiResponse<T>;
-      }
-    }
-
-    return {
-      status: true,
-      message: "Success",
-      data: responseData as T,
-    };
+    if (envelope && "data" in envelope) return envelope as ApiResponse<T>;
+    return { status: true, message: "Success", data: data as T };
   } catch (error) {
     const apiError =
       error instanceof ApiError
         ? error
-        : new ApiError(
-            `Koneksi API Gagal: ${error instanceof Error ? error.message : "Network error"}`,
-            0
-          );
+        : new ApiError(`Koneksi API Gagal: ${error instanceof Error ? error.message : "Network error"}`, 0);
 
-    if (apiError.statusCode === 401 && typeof window !== "undefined") {
-      window.dispatchEvent(new Event(PRODUCT_SESSION_EXPIRED));
+    if (token && token !== getAuthToken()) throw apiError;
+    if (apiError.statusCode === 401 && token) {
+      expireSession(token);
     } else if (!suppressGlobalErrorModal) {
-      useErrorAlertStore.getState().showError(
-        errorTitle || "Peringatan Sistem",
-        apiError.message,
-        apiError.statusCode || undefined
-      );
+      useErrorAlertStore
+        .getState()
+        .showError(errorTitle || "Peringatan Sistem", apiError.message, apiError.statusCode || undefined);
     }
 
     throw apiError;

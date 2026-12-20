@@ -8,6 +8,7 @@ import { useProductSessionExpiry } from "@/hooks/use-product-session-expiry";
 import { loadAdminSession } from "@/lib/admin-session-route";
 import { cn } from "@/lib/utils";
 import { getDashboardSidebarItems } from "@/navigation/sidebar/main-dashboard-sidebar-items";
+import { SessionPending } from "@/routes/-components/session-pending";
 import { getDashboardLayout } from "@/server/server-actions";
 
 import { AccountMenu } from "@/routes/(main)/dashboard/-components/header/account-switcher";
@@ -17,6 +18,8 @@ import { ThemeSwitcher } from "@/routes/(main)/dashboard/-components/header/them
 import { MidwifeSidebar } from "./-components/sidebar/midwife-sidebar";
 
 export const Route = createFileRoute("/(admin)/dashboard")({
+  ssr: false,
+  pendingComponent: SessionPending,
   beforeLoad: () => loadAdminSession(),
   loader: () => getDashboardLayout(),
   component: MidwifeLayout,

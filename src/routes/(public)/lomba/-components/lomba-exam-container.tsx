@@ -37,7 +37,7 @@ import { Step6AsuhanAi } from "./step6-asuhan-ai";
 import { Step7AudioRecorder } from "./step7-audio-recorder";
 import { Step8LombaSummary } from "./step8-lomba-summary";
 import { TimeoutDialog } from "./timeout-dialog";
-import { trxResponseService, trxResponseAnswerService } from "@/services/api";
+import { trxResponseAnswerService } from "@/services/api";
 import { formatDurationLabel } from "@/services/api/case-mapper";
 import { triggerErrorAlert } from "@/stores/error-alert-store";
 import {
@@ -46,6 +46,7 @@ import {
   playTransitionChime,
   stopCelebratoryFanfare,
 } from "./lomba-sound-effects";
+import { startTeamResponse } from "./team-response";
 
 interface StaseConfig {
   stepIndex: number;
@@ -90,7 +91,7 @@ export function LombaExamContainer({ initialSession, preferredContestId, session
   // Data lomba & kasus dari hasil auth API
   const [authResult, setAuthResult] = React.useState<LombaAuthResult | null>(null);
   const activeKasus: Kasus | undefined = authResult?.kasus;
-  const activeKelompokNama = authResult?.contestTeamName;
+  const activeKelompokNama = authResult?.team.contestteam_name;
 
   // Active step (1: Intro, 2: Pos 1, 3: Pos 2, 4: Pos 3, 5: Pos 4, 6: Pos 5, 8: Summary)
   const [currentStep, setCurrentStep] = React.useState<number>(1);
@@ -402,165 +403,95 @@ export function LombaExamContainer({ initialSession, preferredContestId, session
     setAuthResult(result);
     setIsLoggedIn(true);
     playTransitionChime();
-    setCurrentStep(1);
+    setCurrentStep(result.submitted ? 8 : 1);
   };
 
+  const contestOpen = React.useCallback(() => {
+    const status = checkContestDateStatus(authResult?.team.contest);
+    if (!status.isOpen) triggerErrorAlert("Peringatan Jadwal Lomba", status.message);
+    return status.isOpen;
+  }, [authResult?.team]);
+
   const handleStartCircuit = () => {
-    // Validasi rentang tanggal lomba sebelum peserta memulai sirkuit
-    if (authResult?.contestDatestart && authResult?.contestDateend) {
-      const dateStatus = checkContestDateStatus({
-        contest_name: authResult.contestName,
-        contest_datestart: authResult.contestDatestart,
-        contest_dateend: authResult.contestDateend,
-      });
-
-      if (!dateStatus.isOpen) {
-        triggerErrorAlert("Peringatan Jadwal Lomba", dateStatus.message);
-        return;
-      }
-    }
-
-    // Tidak menembak trx_response di sini. Peserta hanya berpindah dari Preview Kasus (Step 1) ke Pos 1 (Step 2).
+    if (!contestOpen()) return;
     playTransitionChime();
     setCurrentStep(2);
   };
 
   const handleStartStase = () => {
+    if (!contestOpen()) return;
     setIsBriefingModalOpen(false);
     setIsTimerRunning(true);
     playTransitionChime();
   };
 
+  // Chat pertama dan perpindahan pos dapat meminta ID secara bersamaan.
+  const pendingResponse = React.useRef<Promise<number> | null>(null);
   const handleEnsureResponseId = React.useCallback(async (): Promise<number> => {
-    if (authResult?.responseId && authResult.responseId > 0) {
-      return authResult.responseId;
-    }
+    if (!authResult || !contestOpen()) return 0;
+    if (authResult.responseId) return authResult.responseId;
+    if (pendingResponse.current) return pendingResponse.current;
 
-    if (!authResult?.contestId || !authResult?.contestTeamId) {
-      return 0;
-    }
-
-    // 1. Cek server terlebih dahulu via GET /v1/trx_response
-    try {
-      const allTrx = await trxResponseService.getAll(authResult.contestId);
-      const matched = Array.isArray(allTrx.data)
-        ? allTrx.data.find(
-            (r) => String(r.response_contestteam_id) === String(authResult.contestTeamId),
-          )
-        : null;
-      if (matched) {
-        // Cek jika seluruh pos sudah selesai dikerjakan
-        const completedCount =
-          matched.pos_completed_count ??
-          matched.pos?.filter((p) => p.is_completed).length ??
-          matched.pos_completed?.length ??
-          0;
-        const totalCount =
-          matched.pos_total_count ??
-          matched.pos?.length ??
-          5;
-
-        if (matched.response_is_submited === 1 || (totalCount > 0 && completedCount >= totalCount)) {
+    const { team, patientId } = authResult;
+    pendingResponse.current = startTeamResponse(team, patientId, contestOpen)
+      .then(({ id, submitted }) => {
+        if (submitted) {
           setCurrentStep(8);
-          return matched.response_id ? Number(matched.response_id) : 0;
+          return 0;
         }
+        if (!contestOpen()) return 0;
+        setAuthResult((prev) => (prev?.team === team ? { ...prev, responseId: id } : prev));
+        return id;
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "Silakan coba lagi.";
+        triggerErrorAlert("Progres tim belum bisa dimuat", message);
+        return 0;
+      })
+      .finally(() => {
+        pendingResponse.current = null;
+      });
+    return pendingResponse.current;
+  }, [authResult, contestOpen]);
 
-        if (matched.response_id) {
-          const foundId = Number(matched.response_id);
-          setAuthResult((prev) => (prev ? { ...prev, responseId: foundId } : null));
-          return foundId;
-        }
-      }
-    } catch (e) {
-      console.warn("[handleEnsureResponseId] Gagal query GET trx_response:", e);
-    }
-
-    // 2. Jika belum ada di server, inisialisasi sesi response tim
-    try {
-      const caseId = authResult.caseId || (authResult.kasus as any)?.id;
-      const patientId = authResult.patientId || 1;
-      if (caseId) {
-        const trxStoreRes = await trxResponseService.store({
-          contest_id: authResult.contestId,
-          contestteam_id: authResult.contestTeamId,
-          case_id: caseId,
-          patient_id: patientId,
-        });
-
-        const storeData = trxStoreRes.data;
-        let createdId = 0;
-        if (storeData?.response_id) {
-          createdId = Number(storeData.response_id);
-        } else if ((storeData as any)?.data?.response_id) {
-          createdId = Number((storeData as any).data.response_id);
-        } else {
-          const allTrx = await trxResponseService.getAll(authResult.contestId);
-          const matched = allTrx.data?.find(
-            (r) => r.response_contestteam_id === authResult.contestTeamId,
-          );
-          if (matched) {
-            createdId = Number(matched.response_id);
-          }
-        }
-
-        if (createdId > 0) {
-          setAuthResult((prev) => (prev ? { ...prev, responseId: createdId } : null));
-          return createdId;
-        }
-      }
-    } catch (storeErr) {
-      console.warn("[handleEnsureResponseId] Gagal store trx_response:", storeErr);
-    }
-
-    return 0;
-  }, [authResult]);
-
+  const advancing = React.useRef(false);
   const handleNextStep = async () => {
+    if (advancing.current) return;
+    advancing.current = true;
     setIsTimeoutModalOpen(false);
-    playTransitionChime();
 
-    let activeResponseId = authResult?.responseId || 0;
+    try {
+      const activeResponseId = await handleEnsureResponseId();
+      if (!activeResponseId) return;
 
-    // Jika sedang di Pos 1 (currentStep === 2) dan belum punya responseId, pastikan responseId tersedia
-    if (currentStep === 2 && !activeResponseId && authResult && authResult.contestId && authResult.contestTeamId) {
-      activeResponseId = await handleEnsureResponseId();
-    }
-
-    // Auto-submit stase jawaban ke API saat berpindah pos (Pos 1 & Pos 5)
-    if (activeResponseId > 0) {
-      const spentSeconds = currentStaseConfig
-        ? Math.max(1, currentStaseConfig.durationSeconds - secondsRemaining)
-        : 100;
-
-      if (currentStep === 2 && activeKasus?.stase_data?.stase1?.casequest_id) {
-        trxResponseAnswerService
-          .store({
-            response_id: activeResponseId,
-            casequest_id: activeKasus.stase_data.stase1.casequest_id,
-            responseanswer_submited: "1",
-            duration: String(spentSeconds),
-          })
-          .catch((err) => console.warn("[Pos 1 Submit Error]", err));
-      } else if (currentStep === 6 && activeKasus?.stase_data?.stase5?.casequest_id) {
-        trxResponseAnswerService
-          .store({
-            response_id: activeResponseId,
-            casequest_id: activeKasus.stase_data.stase5.casequest_id,
-            responseanswer_submited: "1",
-            duration: String(spentSeconds),
-          })
-          .catch((err) => console.warn("[Pos 5 Submit Error]", err));
+      const stases = activeKasus?.stase_data;
+      const questionId =
+        currentStep === 2
+          ? stases?.stase1?.casequest_id
+          : currentStep === 6
+            ? stases?.stase5?.casequest_id
+            : undefined;
+      if (questionId && currentStaseConfig) {
+        const spentSeconds = Math.max(1, currentStaseConfig.durationSeconds - secondsRemaining);
+        await trxResponseAnswerService.store({
+          response_id: activeResponseId,
+          casequest_id: questionId,
+          responseanswer_submited: "1",
+          duration: String(spentSeconds),
+        });
       }
-    }
 
-    if (currentStep === 6 && !hasAudioRecorder) {
-      setCurrentStep(8);
-    } else if (currentStep < 8) {
-      setCurrentStep(currentStep + 1);
+      playTransitionChime();
+      setCurrentStep(currentStep === 6 && !hasAudioRecorder ? 8 : Math.min(8, currentStep + 1));
+    } catch {
+      triggerErrorAlert("Jawaban belum tersimpan", "Silakan coba lanjutkan lagi dari pos ini.");
+    } finally {
+      advancing.current = false;
     }
   };
 
-  const handleDirectSelectStase = (posNumber: number) => {
+  const handleDirectSelectStase = async (posNumber: number) => {
+    if (advancing.current || posNumber + 1 === currentStep) return;
     const targetStep = posNumber + 1;
     // Jangan izinkan lompat ke stase depan jika pos saat ini belum dijawab sama sekali
     if (targetStep > currentStep && !isCurrentStepAnswered) {
@@ -570,8 +501,10 @@ export function LombaExamContainer({ initialSession, preferredContestId, session
       );
       return;
     }
-    playTransitionChime();
-    setCurrentStep(targetStep);
+    if (await handleEnsureResponseId()) {
+      playTransitionChime();
+      setCurrentStep(targetStep);
+    }
   };
 
   return (
@@ -721,6 +654,7 @@ export function LombaExamContainer({ initialSession, preferredContestId, session
                 {currentStep === 3 && (
                   <Step3FaktorRisikoMagnet
                     kasus={activeKasus}
+                    canSubmit={contestOpen}
                     onChange={(ids) => setStepAnswered(3, ids.length > 0)}
                     responseId={authResult?.responseId}
                     casequestId={activeKasus?.stase_data?.stase2?.casequest_id}
@@ -734,6 +668,7 @@ export function LombaExamContainer({ initialSession, preferredContestId, session
                 {currentStep === 4 && (
                   <Step4ProsedurIvaSequence
                     kasus={activeKasus}
+                    canSubmit={contestOpen}
                     onChange={(steps) => setStepAnswered(4, steps.length > 0)}
                     responseId={authResult?.responseId}
                     casequestId={activeKasus?.stase_data?.stase3?.casequest_id}
@@ -747,6 +682,7 @@ export function LombaExamContainer({ initialSession, preferredContestId, session
                 {currentStep === 5 && (
                   <Step5InterpretasiMcq
                     kasus={activeKasus}
+                    canSubmit={contestOpen}
                     onSelectOption={(optId) => setStepAnswered(5, Boolean(optId))}
                     responseId={authResult?.responseId}
                     casequestId={activeKasus?.stase_data?.stase4?.casequest_id}
@@ -804,7 +740,7 @@ export function LombaExamContainer({ initialSession, preferredContestId, session
           totalSteps={hasAudioRecorder ? 7 : 6}
           hasAudioRecorder={hasAudioRecorder}
           onNext={handleNextStep}
-          isNextDisabled={!isCurrentStepAnswered}
+          isNextDisabled={!isCurrentStepAnswered && secondsRemaining > 0}
         />
       )}
 

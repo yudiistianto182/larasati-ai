@@ -37,6 +37,7 @@ interface ClinicalImage {
 }
 
 interface Step5InterpretasiMcqProps {
+  canSubmit: () => boolean;
   selectedOptionId?: string;
   onSelectOption?: (optionId: string) => void;
   kasus?: Kasus;
@@ -46,6 +47,7 @@ interface Step5InterpretasiMcqProps {
 }
 
 export function Step5InterpretasiMcq({
+  canSubmit,
   selectedOptionId: initialOptionId,
   onSelectOption,
   kasus,
@@ -216,6 +218,7 @@ export function Step5InterpretasiMcq({
   };
 
   const handleSelectOption = (id: string) => {
+    if (!canSubmit()) return;
     playCtaClickSound();
     setSelectedId(id);
     onSelectOption?.(id);

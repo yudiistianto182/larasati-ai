@@ -3,6 +3,7 @@ import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { assertSameOrigin, ProductRequestError } from "./backend.server";
 import { getPublishedCircuits, setContestPublication } from "./liveview.server";
+import { sessionHeaders } from "./session.middleware";
 import { requireAdmin } from "./session.server";
 
 export const getLiveviewPublications = createServerFn({ method: "GET" }).handler(() => {
@@ -11,6 +12,7 @@ export const getLiveviewPublications = createServerFn({ method: "GET" }).handler
 });
 
 export const setLiveviewPublication = createServerFn({ method: "POST" })
+  .middleware([sessionHeaders])
   .validator(z.object({ contestId: z.number().int().positive(), published: z.boolean() }))
   .handler(async ({ data }) => {
     try {

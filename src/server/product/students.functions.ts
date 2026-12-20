@@ -1,10 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { type StudentAccount, readSystemUsers } from "@/lib/participant-accounts";
 import { isParticipantRole, PARTICIPANT_ROLE_ID } from "@/lib/product-access";
 import type { SysUserItem } from "@/types/api/sys-user";
 import { assertSameOrigin, ProductRequestError, readBackendData, requestBackend } from "./backend.server";
+import { sessionHeaders } from "./session.middleware";
 import { requireAdmin } from "./session.server";
 
 const studentId = z.number().int().positive();
@@ -54,20 +55,22 @@ async function changeStudent(action: (token: string) => Promise<void>) {
   }
 }
 
-export const listStudents = createServerFn({ method: "GET" }).handler(async (): Promise<StudentAccount[]> => {
-  const { token } = await requireAdmin();
-  setResponseHeader("Cache-Control", "private, no-store");
-  const users = await getStudents(token);
-  return users.map((user) => ({
-    id: Number(user.user_id),
-    username: user.user_name,
-    name: user.user_fullname,
-    email: user.user_email,
-    active: Number(user.user_is_banned ?? 0) === 0,
-  }));
-});
+export const listStudents = createServerFn({ method: "GET" })
+  .middleware([sessionHeaders])
+  .handler(async (): Promise<StudentAccount[]> => {
+    const { token } = await requireAdmin();
+    const users = await getStudents(token);
+    return users.map((user) => ({
+      id: Number(user.user_id),
+      username: user.user_name,
+      name: user.user_fullname,
+      email: user.user_email,
+      active: Number(user.user_is_banned ?? 0) === 0,
+    }));
+  });
 
 export const saveStudent = createServerFn({ method: "POST" })
+  .middleware([sessionHeaders])
   .validator(studentInput)
   .handler(({ data }) =>
     changeStudent(async (token) => {
@@ -93,6 +96,7 @@ export const saveStudent = createServerFn({ method: "POST" })
   );
 
 export const setStudentActive = createServerFn({ method: "POST" })
+  .middleware([sessionHeaders])
   .validator(z.object({ id: studentId, active: z.boolean() }))
   .handler(({ data }) =>
     changeStudent(async (token) => {

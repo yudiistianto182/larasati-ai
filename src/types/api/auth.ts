@@ -50,8 +50,9 @@ export interface ContestTeamInfo {
   contestteam_id: number;
   contestteam_name: string;
   is_leader: boolean;
+  response_id?: number | string | null;
   contest: ContestTeamContestInfo;
-  case: ContestTeamCaseInfo;
+  case: ContestTeamCaseInfo | null;
 }
 
 export interface ScorerInfo {

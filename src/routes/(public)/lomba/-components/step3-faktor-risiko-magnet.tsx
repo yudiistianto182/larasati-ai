@@ -200,6 +200,7 @@ function playResetSound() {
 }
 
 interface Step3FaktorRisikoMagnetProps {
+  canSubmit: () => boolean;
   selectedIds?: string[];
   onChange?: (ids: string[]) => void;
   kasus?: Kasus;
@@ -209,6 +210,7 @@ interface Step3FaktorRisikoMagnetProps {
 }
 
 export function Step3FaktorRisikoMagnet({
+  canSubmit,
   selectedIds: initialSelectedIds,
   onChange,
   kasus,
@@ -250,6 +252,7 @@ export function Step3FaktorRisikoMagnet({
       if (responseId && activeCasequestId) {
         if (saveAnswerTimeoutRef.current) clearTimeout(saveAnswerTimeoutRef.current);
         saveAnswerTimeoutRef.current = setTimeout(() => {
+          if (!canSubmit()) return;
           const currentDuration =
             duration !== undefined
               ? duration
@@ -266,7 +269,7 @@ export function Step3FaktorRisikoMagnet({
         }, 400);
       }
     },
-    [responseId, casequestId, kasus, duration],
+    [responseId, casequestId, kasus, duration, canSubmit],
   );
 
   const handleTogglePin = (id: string) => {
